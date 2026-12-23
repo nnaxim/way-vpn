@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Way</title>
+<link rel="stylesheet" href="style.css">
+<script src="renderer.js" defer></script>
+</head>
+<body>
+<header>
+  <svg class="logo" viewBox="0 0 36 24"><path d="M2 4l7 16 8-16 7 16 9-16" stroke-width="4"/></svg>Way
+  <button id="min" aria-label="Свернуть"><svg><path d="M6 12h12"/></svg></button>
+  <button id="close" aria-label="Закрыть"><svg><path d="M6 6l12 12M6 18L18 6"/></svg></button>
+</header>
+<main>
+<section id="connection">
+ <div class="center">
+  <div class="dial">
+   <svg viewBox="0 0 240 240" id="ticks" aria-hidden="true"></svg>
+   <button id="connect" aria-label="Подключить"><svg viewBox="0 0 64 64"><path d="M32 6v24M18 14a23 23 0 1 0 28 0"/></svg></button>
+  </div>
+  <h1 id="badge" aria-live="polite">Отключено</h1>
+  <span id="hint">Нажми для подключения</span>
+ </div>
+ <div class="controls">
+  <label class="choice">
+   <span id="flag"></span><span class="place"><b id="country"></b><small id="profile-title"></small></span>
+   <svg><path d="M8 9l4-4 4 4m-8 6 4 4 4-4"/></svg>
+   <select id="profiles" aria-label="Сервер"></select>
+  </label>
+  <label class="switch"><svg><rect x="3" y="4" width="18" height="13" rx="3"/><path d="M8 21h8m-4-4v4"/></svg>Системный туннель<input id="tun" type="checkbox" checked></label>
+ </div>
+ <div id="tun-note" hidden><p id="tun-detail"></p><button id="setup-tun">Настроить TUN</button></div>
+</section>
+<section id="servers" hidden>
+ <h1>Серверы</h1>
+ <div id="saved"></div>
+ <button id="open-vps">Обновить выбранный VPS до 3.2</button>
+ <form id="provision" class="box">
+    <h2>Настройка VPS</h2>
+    <label>Действие<select name="action" id="server-action">
+      <option value="install">Установить на чистый VPS</option>
+      <option value="upgrade">Обновить существующий сервер</option>
+    </select></label>
+    <label id="upgrade-field" hidden>Текущий профиль <select name="upgradeFrom" id="upgrade-source"></select></label>
+    <div class="form-row">
+      <label>Адрес<input name="host" required placeholder="vpn.example.com"></label>
+      <label>SSH-порт<input name="port" type="number" value="22" min="1" max="65535" required></label>
+    </div>
+    <label>Имя профиля<input name="name" required placeholder="my-vps"></label>
+    <label>Вход по SSH
+      <select name="auth" id="auth">
+        <option value="password">Пароль root</option>
+        <option value="key">SSH-ключ</option>
+      </select>
+    </label>
+    <label id="password-input">Пароль root<input name="password" type="password" autocomplete="off"></label>
+    <label id="key-input" hidden>SSH-ключ <button id="key" type="button">Выбрать файл</button></label>
+    <button class="primary" id="provision-submit">Установить Way</button>
+  </form>
+</section>
+<section id="stats" hidden>
+ <h1>Статистика</h1>
+ <div class="traffic"><div>↓ Получено<strong id="down">0 Б</strong></div><div>↑ Отправлено<strong id="up">0 Б</strong></div></div>
+ <dl>
+ <div><dt>Сервер</dt><dd id="endpoint"></dd></div>
+ <div><dt>Протокол профиля</dt><dd id="protocol"></dd></div>
+ <div><dt>Транспорт</dt><dd id="transport"></dd></div>
+ <div><dt>Ответ при подключении</dt><dd id="hello"></dd></div>
+ </dl>
+ <button id="test">Проверить сервер</button>
+ <pre id="diagnostics" hidden></pre>
+</section>
+</main>
+<button id="message" role="status" title="Скрыть" hidden></button>
+<nav aria-label="Разделы Way">
+ <button class="nav active" data-panel="connection"><svg><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>Главная</button>
+ <button class="nav" data-panel="servers"><svg><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h1M7 17.5h1"/></svg>Серверы</button>
+ <button class="nav" data-panel="stats"><svg><path d="M4 20v-6m5 6V7m6 13V3m5 17v-9"/></svg>Статистика</button>
+</nav>
+<dialog id="remove-dialog" aria-labelledby="remove-title">
+ <h2 id="remove-title">Удалить профиль?</h2>
+ <p id="remove-name"></p>
+ <p>Профиль удалится только с этого компьютера. Служба на VPS продолжит работать. Без другого профиля этого сервера подключиться к нему из Way не получится.</p>
+ <div><button id="cancel-remove" autofocus>Отмена</button><button id="confirm-remove">Удалить</button></div>
+</dialog>
+</body></html>

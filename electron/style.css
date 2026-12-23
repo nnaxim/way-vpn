@@ -1,0 +1,112 @@
+:root{color-scheme:dark;--base:#111214;--paper:#f4f4f3;--dim:#a1a2a7;--line:#323337;--tile:#1e1f22;--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;height:100vh;overflow:hidden;display:grid;grid-template-rows:56px 1fr 78px;background:var(--base);color:var(--paper);font:14px/1.4 Inter,Ubuntu,system-ui,sans-serif;user-select:none}
+svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{display:flex;align-items:center;font-size:23px;font-weight:650;letter-spacing:-1px;padding:6px 12px 0 24px;-webkit-app-region:drag}
+.logo{width:33px;margin-right:8px}
+button,input,select{font:inherit;color:inherit;border:1px solid transparent;border-radius:15px;min-width:0;background:var(--tile);padding:12px 14px;transition:background .22s,border-color .22s,transform .28s var(--ease),color .22s,opacity .22s}
+button,select{cursor:pointer}
+button{font-weight:400;overflow-wrap:anywhere}
+button:hover:enabled{background:#303136}
+button:active:enabled{transform:scale(.97)}
+:disabled{opacity:.5;cursor:default}
+:focus{outline:none}
+button:focus-visible,select:focus-visible,input:focus-visible,.choice:has(select:focus-visible){box-shadow:inset 0 0 0 1px #77787b}
+header button{display:grid;place-items:center;-webkit-app-region:no-drag;background:none;color:#b5b6b9;width:34px;height:34px;padding:0;border-radius:50%}
+header svg:not(.logo){stroke-width:1.6}
+#min{margin-left:auto}
+main{min-height:0;position:relative;overflow:hidden}
+section{position:absolute;inset:0;padding:16px 24px 24px;overflow:auto;scrollbar-width:thin;scrollbar-color:#45464a transparent;animation:enter .34s var(--ease)}
+@keyframes enter{from{opacity:0;transform:translateX(var(--offset,14px))}}
+h1,h2,p{margin:0}
+h1{font-size:26px;letter-spacing:-.8px;font-weight:400;margin-bottom:20px}
+h2{font-size:18px;font-weight:400;margin:8px 0 0}
+#connection{display:flex;flex-direction:column;padding-top:0}
+.center{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:310px;padding-bottom:12px}
+.dial{width:clamp(182px,36vh,256px);aspect-ratio:1;display:grid;place-items:center;position:relative;border-radius:50%;background:radial-gradient(circle,#fff1,transparent 71%);margin-bottom:14px}
+#ticks{position:absolute;width:100%;height:100%;color:#46474c;stroke-width:1.4;transition:color .6s}
+.dial:before,.dial:after{content:'';position:absolute;border-radius:50%;inset:9%;border:1px solid #ffffff17;pointer-events:none}
+.dial:after{inset:12%;border:1px solid #ffffff0f;background:linear-gradient(#ffffff0e,transparent);box-shadow:0 10px 24px #0005}
+#connect{z-index:1;display:grid;place-items:center;width:68%;aspect-ratio:1;padding:0;border-radius:50%;color:#202124;background:linear-gradient(150deg,#fff,#dcdcde);box-shadow:inset 0 2px 3px #fff,inset 0 -3px 4px #0002,0 6px 20px #0007;transition:transform .35s var(--ease),box-shadow .45s,background .4s}
+#connect svg{width:37%;height:37%;stroke-width:4.7}
+#connect:enabled:hover{transform:scale(1.035);box-shadow:0 0 40px #fff2}
+#connect:enabled:active{transform:scale(.93)}
+[data-state=connected] #ticks{color:#fff}
+[data-state=connected] #connect{background:#1b1c20;color:white;box-shadow:inset 0 0 0 2px #fff,0 0 28px #ffffff30}
+[data-state=connected] .dial:after{animation:pulse 3s ease-out infinite}
+[data-state=connecting] #ticks{color:#fff;mask-image:conic-gradient(transparent,#000);animation:turn 1.3s linear infinite}
+@keyframes pulse{from{transform:scale(.97);border-color:#fff8}to{transform:scale(1.36);opacity:0}}
+@keyframes turn{to{transform:rotate(360deg)}}
+#badge{margin:0 0 5px}
+#hint,p,small,dt,.traffic{color:var(--dim);font-size:13px}
+.controls{background:var(--tile);border-radius:23px;padding:0 18px}
+.choice,.switch{position:relative;display:flex;align-items:center;gap:14px;cursor:pointer;color:var(--paper)}
+.choice{height:74px;border-bottom:1px solid var(--line)}
+.choice select{position:absolute;inset:0;width:100%;opacity:0}
+#flag{font:30px 'Noto Color Emoji',sans-serif}
+.place{flex:1;min-width:0}
+.place>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+b{font-size:16px;font-weight:400}
+.choice svg,.switch svg{color:#babbbf}
+.switch{height:62px}
+.switch svg{margin:0 7px}
+#tun{appearance:none;cursor:pointer;margin:0 0 0 auto;padding:3px;width:42px;height:25px;border:0;border-radius:20px;background:#494a50}
+#tun:before{content:'';display:block;width:19px;height:19px;border-radius:50%;background:white;transition:transform .28s var(--ease)}
+#tun:checked{background:white}
+#tun:checked:before{background:#17181b;transform:translateX(17px)}
+nav{display:flex;align-items:center;position:relative;border-top:1px solid #28292d;background:#151618}
+.nav,.nav:hover:enabled{display:grid;place-items:center;gap:6px;width:33.333%;background:none;color:#92939a;font-size:12px;font-weight:400;padding:8px 0}
+.nav.active,.nav:hover:enabled{color:white}
+.nav svg{transition:transform .3s var(--ease)}
+.nav.active svg{transform:translateY(-2px)}
+.box,label{display:grid;gap:7px}
+.box{gap:14px;margin-top:16px}
+.box+.box{border-top:1px solid var(--line);margin-top:24px;padding-top:16px}
+label{color:#c3c4c9;font-size:13px;min-width:0}
+input,select{width:100%;font-size:14px;color:var(--paper);border-color:#303136}
+input:focus,select:focus{background:#252629}
+.form-row{display:grid;grid-template-columns:1fr 100px;gap:10px}
+.primary,#test,.primary:enabled:hover,#test:enabled:hover{background:var(--paper);color:#16171a}
+#open-vps,#test,#setup-tun{width:100%}
+#tun-note{margin-top:12px}
+.traffic,dl{padding:18px;background:var(--tile);border-radius:20px;margin:0 0 16px}
+.traffic{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+strong{display:block;color:white;font-size:20px;margin-top:6px;font-weight:400}
+dl div{display:flex;justify-content:space-between;gap:12px;padding:12px 0}
+dl div+div{border-top:1px solid var(--line)}
+dd{margin:0;text-align:right;overflow-wrap:anywhere}
+pre,#message{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 system-ui}
+#message{position:absolute;bottom:86px;left:16px;right:16px;max-height:180px;overflow:auto;background:#303135;box-shadow:0 6px 25px #0008;animation:enter .24s var(--ease)}
+#message[data-error=true]{color:#ffbcb9}
+@media(prefers-reduced-motion:reduce){*,:before,:after{animation:none!important;transition:none!important}}
+
+/* Use Chromium's in-page picker instead of the native desktop menu. */
+select,select::picker(select){appearance:base-select}
+select::picker(select){color:var(--paper);background:#222326;border:0;border-radius:16px;padding:6px;box-shadow:0 12px 40px #0009;max-height:250px;scrollbar-width:thin}
+select option{font:14px/1.5 Ubuntu,system-ui,sans-serif;background:transparent;color:inherit;padding:10px 12px;gap:10px;border-radius:11px;overflow-wrap:anywhere;outline:none}
+select option:checked{background:transparent;color:inherit}
+select option:is(:hover,:focus-visible){background:#ffffff0b}
+select option::checkmark{order:1;margin-left:auto;color:#ccc}
+.choice:has(select:focus-visible){box-shadow:none}
+.choice select{opacity:1;color:transparent;background:transparent;border:none;box-shadow:none}
+.choice select::picker-icon{display:none}
+.choice select option{color:var(--paper)}
+#hint:empty{visibility:hidden;min-height:18px}
+#saved:not(:empty){margin-bottom:18px;background:var(--tile);border-radius:18px;padding:0 14px;max-height:202px;overflow:auto;scrollbar-width:thin}
+#saved>div{display:flex;align-items:center;gap:12px;padding:12px 0}
+#saved>div+div{border-top:1px solid var(--line)}
+#saved span{font:24px 'Noto Color Emoji',sans-serif}
+#saved button{display:grid;place-items:center;padding:9px;color:var(--dim);border-radius:12px}
+#saved button:hover:enabled{color:#ffbcb9}
+#saved svg{width:20px;height:20px}
+dialog{background:var(--tile);color:var(--paper);width:340px;padding:22px;border:none;border-radius:22px}
+dialog::backdrop{background:#0009}
+dialog h2{margin:0}
+dialog p{margin:10px 0;overflow-wrap:anywhere}
+#remove-name{font-size:15px;color:var(--paper)}
+dialog div{display:flex;gap:10px;margin-top:20px}
+dialog button{flex:1;background:#303136}
+#confirm-remove{background:#ffbcb9;color:#241918}
+#profiles option:is(:hover,:focus-visible){background:transparent;color:white}
+#profiles option:focus-visible:not(:checked)::after{content:'›';margin-left:auto}

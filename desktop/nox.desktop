@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NOX
+Comment=Private network client
+Exec=nox-desktop
+Icon=nox-icon
+Terminal=false
+Categories=Network;Utility;
+StartupNotify=true

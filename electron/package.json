@@ -1,0 +1,8 @@
+{
+  "name": "nox-desktop",
+  "version": "0.3.0",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": { "start": "electron ." },
+  "devDependencies": { "electron": "41.0.2" }
+}

@@ -1,0 +1,76 @@
+# Go
+bin/
+build/
+dist/
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+*.prof
+go.work
+go.work.sum
+
+# Electron / Node.js
+node_modules/
+release/
+out/
+.cache/
+.npm/
+*.AppImage
+*.deb
+*.rpm
+*.asar
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# VPN
+profiles/
+certs/
+secrets/
+server.json
+client.json
+config.json
+*.conf
+Way.desktop
+
+# Logs
+logs/
+*.log
+*.pid
+*.tmp
+*.bak
+*.dump
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Archives
+*.zip
+*.tar.gz
+*.7z
+*.rar
+
+# Tests
+coverage/
+coverage.txt
+coverage.html
