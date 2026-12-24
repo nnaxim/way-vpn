@@ -10,7 +10,7 @@ $tunSha = '1429e2e3b1ea09052da2c65e5005538b5730d63da37e304f4ad6fd2698a66695'
 $wintunUrl = 'https://www.wintun.net/builds/wintun-0.14.1.zip'
 $wintunSha = '07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51'
 
-$root = Join-Path $env:TEMP ('nox-runtime-' + [guid]::NewGuid().ToString('N'))
+$root = Join-Path $env:TEMP ('way-runtime-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $root, $Destination | Out-Null
 try {
   $tunZip = Join-Path $root 'tun2socks.zip'
@@ -37,7 +37,7 @@ try {
   Copy-Item $dll.FullName (Join-Path $Destination 'wintun.dll') -Force
   $license = Get-ChildItem -LiteralPath $wintunDir -Recurse -File | Where-Object { $_.Name -match '^license(\.txt)?$' } | Select-Object -First 1
   if ($license) { Copy-Item $license.FullName (Join-Path $Destination 'WINTUN-LICENSE.txt') -Force }
-  Write-Host "NOX Windows runtime installed to: $Destination" -ForegroundColor Green
+  Write-Host "Way Windows runtime installed to: $Destination" -ForegroundColor Green
   Get-ChildItem $Destination | Select-Object Name, Length
 }
 finally {

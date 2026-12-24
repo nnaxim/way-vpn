@@ -27,7 +27,7 @@ import (
 	"syscall"
 	"time"
 
-	"nox/protocol/v3"
+	"way/protocol/v3"
 
 	"github.com/coder/websocket"
 	"github.com/hashicorp/yamux"
@@ -49,7 +49,7 @@ func LoadOrCreateCert(path string) (tls.Certificate, string, error) {
 		}
 		tpl := &x509.Certificate{
 			SerialNumber: big.NewInt(time.Now().UnixNano()),
-			Subject:      pkix.Name{CommonName: "nox"},
+			Subject:      pkix.Name{CommonName: "way"},
 			NotBefore:    time.Now().Add(-time.Hour),
 			NotAfter:     time.Now().AddDate(10, 0, 0),
 			KeyUsage:     x509.KeyUsageDigitalSignature,
@@ -149,7 +149,7 @@ func serveQUIC(c quic.Connection, psk string) {
 
 func wssPath(psk string) string {
 	m := hmac.New(sha256.New, []byte(psk))
-	m.Write([]byte("nox-wss-path"))
+	m.Write([]byte("way-wss-path"))
 	return "/" + hex.EncodeToString(m.Sum(nil))[:32]
 }
 
@@ -159,7 +159,7 @@ func runWSS(cfg *ServerConfig) error {
 		w.Decoy = "https://www.debian.org"
 	}
 	if w.CacheDir == "" {
-		w.CacheDir = "/var/lib/nox/acme"
+		w.CacheDir = "/var/lib/way/acme"
 	}
 	u, err := url.Parse(w.Decoy)
 	if err != nil {
@@ -223,8 +223,8 @@ func serveSession(s Session) {
 
 // Служебные адреса для встроенного теста (без сторонних сайтов).
 const (
-	addrSpeedDown = "nox.speed:0"
-	addrSpeedUp   = "nox.up:0"
+	addrSpeedDown = "way.speed:0"
+	addrSpeedUp   = "way.up:0"
 )
 
 var errBlocked = errors.New("blocked address")

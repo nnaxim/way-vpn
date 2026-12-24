@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -21,19 +20,19 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
-	"nox/core"
-	"nox/provision"
-	"nox/tunnel"
+	"way/core"
+	"way/provision"
+	"way/tunnel"
 )
 
-//go:embed assets/nox-icon.png
+//go:embed assets/way-icon.png
 var iconFS embed.FS
 
 var profileNameRE = regexp.MustCompile(`^[A-Za-z0-9._-]{1,48}$`)
 
-type noxTheme struct{ fyne.Theme }
+type wayTheme struct{ fyne.Theme }
 
-func (t noxTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Color {
+func (t wayTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Color {
 	if name == theme.ColorNamePrimary {
 		return color.NRGBA{R: 139, G: 124, B: 255, A: 255}
 	}
@@ -136,22 +135,20 @@ type Desktop struct {
 	connectButton  *widget.Button
 
 	hostEntry     *widget.Entry
-	portEntry     *widget.Entry
-	userEntry     *widget.Entry
+	nameEntry     *widget.Entry
 	passwordEntry *widget.Entry
-	keyEntry      *widget.Entry
 	installLog    *widget.Entry
 	installButton *widget.Button
 	installResult *widget.Label
 }
 
 func main() {
-	a := app.NewWithID("dev.nox.desktop.v3")
-	a.Settings().SetTheme(noxTheme{Theme: theme.DarkTheme()})
-	iconBytes, _ := iconFS.ReadFile("assets/nox-icon.png")
-	a.SetIcon(fyne.NewStaticResource("nox-icon.png", iconBytes))
+	a := app.NewWithID("dev.way.desktop.v3")
+	a.Settings().SetTheme(wayTheme{Theme: theme.DarkTheme()})
+	iconBytes, _ := iconFS.ReadFile("assets/way-icon.png")
+	a.SetIcon(fyne.NewStaticResource("way-icon.png", iconBytes))
 	d := &Desktop{app: a, loopEnd: make(chan struct{})}
-	d.win = a.NewWindow("NOX")
+	d.win = a.NewWindow("Way")
 	d.win.Resize(fyne.NewSize(820, 720))
 	d.win.SetContent(d.buildUI())
 	d.win.SetCloseIntercept(func() { d.stopEngine(); d.win.Close() })
@@ -168,13 +165,8 @@ func (d *Desktop) buildUI() fyne.CanvasObject {
 		container.NewTabItem("Установка сервера", d.buildInstallTab()),
 	)
 	tabs.SetTabLocation(container.TabLocationTop)
-	brand := container.NewHBox(
-		widget.NewLabelWithStyle("NOX", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
-		widget.NewLabel(" · secure network client"),
-	)
 	return container.NewBorder(
-		container.NewPadded(container.NewVBox(brand, widget.NewSeparator())),
-		container.NewPadded(widget.NewLabel("NOX 3.0 · development preview")),
+		nil, nil,
 		nil, nil,
 		container.NewPadded(tabs),
 	)
@@ -198,7 +190,7 @@ func (d *Desktop) buildConnectTab() fyne.CanvasObject {
 	d.routingSelect = widget.NewSelect([]string{"Умная маршрутизация", "Весь трафик через VPN", "Без VPN"}, nil)
 	d.routingSelect.SetSelected("Умная маршрутизация")
 	d.linkEntry = widget.NewEntry()
-	d.linkEntry.SetPlaceHolder("Вставьте ссылку nox://...")
+	d.linkEntry.SetPlaceHolder("Вставьте ссылку way://...")
 	importButton := widget.NewButton("Импортировать профиль", d.importLink)
 
 	d.statusLabel = widget.NewLabelWithStyle("Отключено", fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
@@ -231,60 +223,37 @@ func (d *Desktop) buildConnectTab() fyne.CanvasObject {
 		stats,
 		widget.NewCard("Сервер", "Выберите сохранённый профиль", profileArea),
 		importFold,
-		widget.NewLabel("NOX 3.0 preview · QUIC/TLS · WebSocket/TLS · TUN"),
+		widget.NewLabel("Way 3.0 preview · QUIC/TLS · WebSocket/TLS · TUN"),
 	))
 }
 
 func (d *Desktop) buildInstallTab() fyne.CanvasObject {
 	d.hostEntry = widget.NewEntry()
 	d.hostEntry.SetPlaceHolder("IP или домен VPS")
-	d.userEntry = widget.NewEntry()
-	d.userEntry.SetText("root")
-	d.portEntry = widget.NewEntry()
-	d.portEntry.SetText("22")
+	d.nameEntry = widget.NewEntry()
+	d.nameEntry.SetPlaceHolder("my-vps")
 	d.passwordEntry = widget.NewPasswordEntry()
 	d.passwordEntry.SetPlaceHolder("Пароль root")
-	d.keyEntry = widget.NewEntry()
-	d.keyEntry.SetPlaceHolder("Путь к SSH-ключу (необязательно)")
-	keyBrowse := widget.NewButton("Обзор", func() {
-		dialog.ShowFileOpen(func(r fyne.URIReadCloser, err error) {
-			if err != nil {
-				dialog.ShowError(err, d.win)
-				return
-			}
-			if r == nil {
-				return
-			}
-			path := r.URI().Path()
-			_ = r.Close()
-			d.keyEntry.SetText(path)
-		}, d.win)
-	})
 	d.installLog = widget.NewMultiLineEntry()
 	d.installLog.SetMinRowsVisible(5)
 	d.installLog.Wrapping = fyne.TextWrapWord
 	d.installLog.Disable()
-	d.installResult = widget.NewLabel("Введите доступ к VPS. Остальные параметры NOX настроит автоматически.")
-	d.installButton = widget.NewButton("Установить NOX на сервер", d.installServer)
+	d.installResult = widget.NewLabel("Введите доступ к VPS. Остальные параметры Way настроит автоматически.")
+	d.installButton = widget.NewButton("Добавить профиль", d.installServer)
 	d.installButton.Importance = widget.HighImportance
 
-	advanced := widget.NewAccordion(widget.NewAccordionItem("Дополнительно · SSH-порт, пользователь и ключ", container.NewVBox(
-		widget.NewLabel("SSH-порт"), d.portEntry,
-		widget.NewLabel("SSH-пользователь"), d.userEntry,
-		widget.NewLabel("Приватный ключ вместо пароля"), container.NewBorder(nil, nil, nil, keyBrowse, d.keyEntry),
-	)))
-	advanced.MultiOpen = false
 	form := container.NewVBox(
 		widget.NewLabel("Хост"), d.hostEntry,
+		widget.NewLabel("Имя профиля"), d.nameEntry,
 		widget.NewLabel("Пароль root"), d.passwordEntry,
-		advanced,
+
 		d.installButton,
 		d.installResult,
 		widget.NewLabel("Ход установки"), d.installLog,
 	)
 	return container.NewVScroll(container.NewVBox(
-		widget.NewLabelWithStyle("Установка NOX на VPS", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
-		widget.NewLabel("Укажи IP и пароль root. NOX установит сервер, настроит systemd и создаст профиль подключения."),
+		widget.NewLabelWithStyle("Установка Way на VPS", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
+		widget.NewLabel("Укажи IP и пароль root. Way установит сервер, настроит systemd и создаст профиль подключения."),
 		widget.NewCard("Данные сервера", "SSH fingerprint будет показан до передачи пароля", form),
 	))
 }
@@ -346,7 +315,7 @@ func (d *Desktop) importLink() {
 		return
 	}
 	if p.Name == "" {
-		p.Name = "nox-server"
+		p.Name = "way-server"
 	}
 	if !profileNameRE.MatchString(p.Name) {
 		dialog.ShowError(errors.New("некорректное имя профиля"), d.win)
@@ -357,7 +326,7 @@ func (d *Desktop) importLink() {
 		dialog.ShowError(err, d.win)
 		return
 	}
-	if err = p.Save(filepath.Join(dir, p.Name+".json")); err != nil {
+	if err = p.SaveNew(filepath.Join(dir, p.Name+".json")); err != nil {
 		dialog.ShowError(err, d.win)
 		return
 	}
@@ -508,24 +477,17 @@ func (d *Desktop) installServer() {
 		dialog.ShowInformation("Не указан сервер", "Введите IP или домен VPS.", d.win)
 		return
 	}
-	port, err := strconv.Atoi(strings.TrimSpace(d.portEntry.Text))
-	if err != nil || port < 1 || port > 65535 {
-		dialog.ShowError(errors.New("SSH-порт должен быть от 1 до 65535"), d.win)
+	name := strings.TrimSpace(d.nameEntry.Text)
+	password := d.passwordEntry.Text
+	if name == "" || password == "" {
+		dialog.ShowError(errors.New("укажи имя профиля и пароль root"), d.win)
 		return
 	}
-	user := strings.TrimSpace(d.userEntry.Text)
-	if user == "" {
-		user = "root"
-	}
-	password, keyFile := d.passwordEntry.Text, strings.TrimSpace(d.keyEntry.Text)
-	if password == "" && keyFile == "" {
-		dialog.ShowError(errors.New("укажи пароль root или SSH-ключ в дополнительных настройках"), d.win)
-		return
-	}
+	d.passwordEntry.SetText("")
 	d.installButton.Disable()
 	d.appendInstallLog("Проверяю SSH fingerprint…")
 	go func() {
-		fp, probeErr := provision.ProbeHostKey(host, port)
+		fp, probeErr := provision.ProbeHostKey(host, 22)
 		if probeErr != nil {
 			fyne.Do(func() { d.installButton.Enable(); dialog.ShowError(fmt.Errorf("SSH fingerprint: %w", probeErr), d.win) })
 			return
@@ -537,13 +499,13 @@ func (d *Desktop) installServer() {
 					d.appendInstallLog("Установка отменена.")
 					return
 				}
-				d.runProvision(host, port, user, fp, password, keyFile)
+				d.runProvision(host, name, fp, password)
 			}, d.win).Show()
 		})
 	}()
 }
 
-func (d *Desktop) runProvision(host string, port int, user, fingerprint, password, keyFile string) {
+func (d *Desktop) runProvision(host, name, fingerprint, password string) {
 	d.appendInstallLog("Fingerprint подтверждён. Устанавливаю сервер…")
 	go func() {
 		bin, cleanup, err := extractServerBinary()
@@ -552,8 +514,7 @@ func (d *Desktop) runProvision(host string, port int, user, fingerprint, passwor
 			return
 		}
 		defer cleanup()
-		opts := provision.Options{Host: host, Port: port, User: user, Password: password, KeyFile: keyFile,
-			HostKeySHA256: fingerprint, Name: safeProfileName(host), Binary: bin, Hop: "20000-30000"}
+		opts := provision.Options{Host: host, Port: 22, User: "root", Password: password, HostKeySHA256: fingerprint, Name: name, Binary: bin, FreshV3: true}
 		profile, runErr := provision.Run(opts, func(format string, args ...any) { d.appendInstallLog(fmt.Sprintf(format, args...)) })
 		fyne.Do(func() {
 			d.installButton.Enable()
@@ -563,20 +524,11 @@ func (d *Desktop) runProvision(host string, port int, user, fingerprint, passwor
 				return
 			}
 			d.installResult.SetText("Сервер установлен · " + profile.Server)
-			d.appendInstallLog("Ссылка подключения: " + profile.Link())
 			d.refreshProfiles()
 			d.profileSelect.SetSelected(profile.Name)
-			dialog.ShowInformation("NOX установлен", "Сервер готов. Профиль добавлен в список подключений.", d.win)
+			dialog.ShowInformation("Way установлен", "Сервер готов. Профиль добавлен в список подключений.", d.win)
 		})
 	}()
-}
-
-func safeProfileName(host string) string {
-	n := strings.NewReplacer(":", "-", "/", "-", " ", "-").Replace(host)
-	if !profileNameRE.MatchString(n) {
-		return "nox-server"
-	}
-	return n
 }
 
 func (d *Desktop) appendInstallLog(line string) {
@@ -594,15 +546,15 @@ func (d *Desktop) appendInstallLog(line string) {
 
 func extractServerBinary() (string, func(), error) {
 	var candidates []string
-	if p := strings.TrimSpace(os.Getenv("NOX_SERVER_BINARY")); p != "" {
+	if p := strings.TrimSpace(os.Getenv("WAY_SERVER_BINARY")); p != "" {
 		candidates = append(candidates, p)
 	}
 	if exe, err := os.Executable(); err == nil {
 		dir := filepath.Dir(exe)
-		candidates = append(candidates, filepath.Join(dir, "nox-linux"), filepath.Join(dir, "bin", "nox-linux"))
+		candidates = append(candidates, filepath.Join(dir, "way-linux"), filepath.Join(dir, "bin", "way-linux"))
 	}
 	if cwd, err := os.Getwd(); err == nil {
-		candidates = append(candidates, filepath.Join(cwd, "bin", "nox-linux"), filepath.Join(cwd, "nox-linux"))
+		candidates = append(candidates, filepath.Join(cwd, "bin", "way-linux"), filepath.Join(cwd, "way-linux"))
 	}
 	for _, candidate := range candidates {
 		info, err := os.Stat(candidate)
@@ -610,7 +562,7 @@ func extractServerBinary() (string, func(), error) {
 			return candidate, func() {}, nil
 		}
 	}
-	return "", nil, fmt.Errorf("не найден серверный бинарник Linux amd64; соберите его командой make build-server и положите рядом с приложением как nox-linux")
+	return "", nil, fmt.Errorf("не найден серверный бинарник Linux amd64; соберите его командой make build-server и положите рядом с приложением как way-linux")
 }
 
 func stateRu(s string) string {

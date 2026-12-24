@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-const LinkPrefix = "nox://"
+const LinkPrefix = "way://"
 
 // Transport — один способ добраться до сервера. Клиент пробует их по порядку.
 type Transport struct {
@@ -27,8 +27,9 @@ type Routing struct {
 	DirectCIDRs    []string `json:"direct_cidrs,omitempty"`
 }
 
-// Profile — то, что получает приложение: один JSON / одна ссылка nox://...
+// Profile — то, что получает приложение: один JSON / одна ссылка way://...
 type Profile struct {
+	Instance   string      `json:"instance,omitempty"` // Stable server instance, independent of the local profile filename.
 	Version    int         `json:"v"`
 	Name       string      `json:"name"`
 	Server     string      `json:"server"`
@@ -95,7 +96,7 @@ func (p *Profile) Link() string {
 func ParseLink(s string) (*Profile, error) {
 	s = strings.TrimSpace(s)
 	if !strings.HasPrefix(s, LinkPrefix) {
-		return nil, errors.New("not a nox:// link")
+		return nil, errors.New("not a way:// link")
 	}
 	b, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(s, LinkPrefix))
 	if err != nil {
@@ -131,12 +132,40 @@ func (p *Profile) Save(path string) error {
 	return os.WriteFile(path, b, 0600)
 }
 
+// SaveNew never truncates an existing profile, even if a concurrent install
+// created it after the name check.
+func (p *Profile) SaveNew(path string) error {
+	p.Normalize()
+	if err := p.Validate(); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(p, "", "  ")
+	if err != nil {
+		return err
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if errors.Is(err, os.ErrExist) {
+		return errors.New("профиль с таким именем уже есть. Укажи другое имя")
+	}
+	if err != nil {
+		return err
+	}
+	_, writeErr := file.Write(data)
+	if err = errors.Join(writeErr, file.Close()); err != nil {
+		_ = os.Remove(path)
+	}
+	return err
+}
+
 func ProfilesDir() (string, error) {
 	d, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(d, "nox", "profiles"), nil
+	return filepath.Join(d, "way", "profiles"), nil
 }
 
 func LoadServerConfig(path string) (*ServerConfig, error) {
@@ -155,7 +184,7 @@ func LoadServerConfig(path string) (*ServerConfig, error) {
 		c.QuicListen = ":443"
 	}
 	if c.CertPath == "" {
-		c.CertPath = "/var/lib/nox/cert.pem"
+		c.CertPath = "/var/lib/way/cert.pem"
 	}
 	return &c, nil
 }

@@ -4,7 +4,7 @@
 body{margin:0;height:100vh;overflow:hidden;display:grid;grid-template-rows:56px 1fr 78px;background:var(--base);color:var(--paper);font:14px/1.4 Inter,Ubuntu,system-ui,sans-serif;user-select:none}
 svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
 header{display:flex;align-items:center;font-size:23px;font-weight:650;letter-spacing:-1px;padding:6px 12px 0 24px;-webkit-app-region:drag}
-.logo{width:33px;margin-right:8px}
+.logo{width:33px}
 button,input,select{font:inherit;color:inherit;border:1px solid transparent;border-radius:15px;min-width:0;background:var(--tile);padding:12px 14px;transition:background .22s,border-color .22s,transform .28s var(--ease),color .22s,opacity .22s}
 button,select{cursor:pointer}
 button{font-weight:400;overflow-wrap:anywhere}
@@ -60,7 +60,6 @@ nav{display:flex;align-items:center;position:relative;border-top:1px solid #2829
 label{color:#c3c4c9;font-size:13px;min-width:0}
 input,select{width:100%;font-size:14px;color:var(--paper);border-color:#303136}
 input:focus,select:focus{background:#252629}
-.form-row{display:grid;grid-template-columns:1fr 100px;gap:10px}
 .primary,#test,.primary:enabled:hover,#test:enabled:hover{background:var(--paper);color:#16171a}
 #open-vps,#test{width:100%}
 #tun-note{margin-top:12px}

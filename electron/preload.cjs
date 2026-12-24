@@ -1,5 +1,5 @@
 const {contextBridge, ipcRenderer} = require('electron');
-contextBridge.exposeInMainWorld('nox', {
+contextBridge.exposeInMainWorld('way', {
   minimize: () => ipcRenderer.send('minimize'),
   close: () => ipcRenderer.send('close'),
   readiness: () => ipcRenderer.invoke('tun-readiness'),
@@ -9,6 +9,5 @@ contextBridge.exposeInMainWorld('nox', {
   disconnect: () => ipcRenderer.invoke('disconnect'),
   test: name => ipcRenderer.invoke('test', name),
   removeProfile: name => ipcRenderer.invoke('remove-profile', name),
-  pickKey: () => ipcRenderer.invoke('pick-key'),
   provision: data => ipcRenderer.invoke('provision', data)
 });

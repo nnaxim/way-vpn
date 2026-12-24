@@ -79,11 +79,11 @@ func TestUDPExchangeDirectLoopback(t *testing.T) {
 
 	e := &Engine{router: NewRouter(Routing{Mode: "direct"})}
 	port := server.LocalAddr().(*net.UDPAddr).Port
-	response, err := e.UDPExchange("127.0.0.1", port, []byte("nox-udp-test"))
+	response, err := e.UDPExchange("127.0.0.1", port, []byte("way-udp-test"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(response, []byte("nox-udp-test")) {
+	if !bytes.Equal(response, []byte("way-udp-test")) {
 		t.Fatalf("unexpected UDP response: %q", response)
 	}
 }

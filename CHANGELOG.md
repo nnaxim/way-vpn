@@ -1,13 +1,13 @@
 # Changelog
 
-## NOX 2.0 development build
+## Way 2.0 development build
 
 - Reworked the desktop shell around the native Fyne app and embedded application icon.
 - Added SOCKS5 UDP ASSOCIATE support to the local inbound.
-- Added a UDP exchange command to the NOX stream protocol; server and client carry UDP datagrams through QUIC/WSS sessions.
+- Added a UDP exchange command to the Way stream protocol; server and client carry UDP datagrams through QUIC/WSS sessions.
 - Added Linux TUN routing through the pinned `tun2socks` helper, including server-IP bypass routes and normal disconnect route restoration.
 - Kept Windows desktop proxy mode, but explicitly disabled Windows TUN until Wintun route management is implemented.
-- Removed the stale embedded v1 server binary. The build now compiles `bin/nox-linux` from the same source tree so the VPS installer does not silently deploy an incompatible server.
+- Removed the stale embedded v1 server binary. The build now compiles `bin/way-linux` from the same source tree so the VPS installer does not silently deploy an incompatible server.
 
 ## Windows TUN development work
 

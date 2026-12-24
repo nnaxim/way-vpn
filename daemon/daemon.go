@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"nox/core"
+	"way/core"
 )
 
 type Daemon struct {
@@ -106,6 +106,7 @@ func (d *Daemon) list(w http.ResponseWriter, r *http.Request) {
 		Mode       string   `json:"mode"`
 		Version    int      `json:"version"`
 		Endpoints  []string `json:"endpoints"`
+		UDPPort    string   `json:"udpPort,omitempty"`
 	}
 	out := []item{}
 	files, _ := os.ReadDir(d.dir)
@@ -121,6 +122,9 @@ func (d *Daemon) list(w http.ResponseWriter, r *http.Request) {
 		it := item{Name: n, Server: p.Server, Country: country(p.Server), Mode: p.Routing.Mode, Version: p.Version}
 		for _, t := range p.Transports {
 			it.Transports = append(it.Transports, t.Type)
+			if t.Type == "quic" && it.UDPPort == "" {
+				it.UDPPort = t.Ports
+			}
 			if t.Host != "" {
 				it.Endpoints = append(it.Endpoints, t.Host)
 			}

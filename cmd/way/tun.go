@@ -9,7 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"nox/tunnel"
+	"way/tunnel"
 )
 
 func serveTun(args []string, input io.Reader, output io.Writer) (err error) {

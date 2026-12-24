@@ -2,7 +2,7 @@ package core
 
 import (
 	"net"
-	"nox/protocol/v3"
+	"way/protocol/v3"
 	"testing"
 	"time"
 )

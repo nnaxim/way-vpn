@@ -1,4 +1,4 @@
-// Package v3 defines the versioned NOX application framing layer.
+// Package v3 defines the versioned Way application framing layer.
 // It intentionally relies on QUIC/TLS for confidentiality, integrity and peer transport security.
 package v3
 
@@ -31,9 +31,9 @@ const (
 )
 
 var (
-	ErrVersion  = errors.New("nox v3: unsupported frame version")
-	ErrType     = errors.New("nox v3: unknown frame type")
-	ErrLength   = errors.New("nox v3: invalid payload length")
+	ErrVersion  = errors.New("way v3: unsupported frame version")
+	ErrType     = errors.New("way v3: unknown frame type")
+	ErrLength   = errors.New("way v3: invalid payload length")
 	ErrSequence = errors.New("way: unexpected UDP record number")
 )
 

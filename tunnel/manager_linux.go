@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	deviceName = "nox0"
+	deviceName = "way0"
 	tunIPv4    = "198.18.0.1/15"
 	tunIPv6    = "fdfe:dcba:9876::1/126"
 )
@@ -34,7 +34,7 @@ type Manager struct {
 func New() *Manager { return &Manager{} }
 
 // Start establishes a system-wide IPv4+IPv6 TUN route. The tun2socks helper
-// uses the local NOX SOCKS5 endpoint; NOX itself carries TCP and UDP upstream.
+// uses the local Way SOCKS5 endpoint; Way itself carries TCP and UDP upstream.
 func (m *Manager) Start(server, proxyAddr string, extraBypass ...string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -42,7 +42,7 @@ func (m *Manager) Start(server, proxyAddr string, extraBypass ...string) error {
 		return errors.New("TUN is already running")
 	}
 	if os.Geteuid() != 0 {
-		return errors.New("TUN requires root privileges; run NOX with sudo or configure CAP_NET_ADMIN")
+		return errors.New("TUN requires root privileges; run Way with sudo or configure CAP_NET_ADMIN")
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -53,7 +53,7 @@ func (m *Manager) Start(server, proxyAddr string, extraBypass ...string) error {
 		helper, err = exec.LookPath("tun2socks")
 	}
 	if err != nil {
-		return errors.New("tun2socks helper not found; install NOX TUN helper (see scripts/install-tun2socks-linux.sh)")
+		return errors.New("tun2socks helper not found; install Way TUN helper (see scripts/install-tun2socks-linux.sh)")
 	}
 	var ips []net.IP
 	seen := make(map[string]bool)
@@ -63,7 +63,7 @@ func (m *Manager) Start(server, proxyAddr string, extraBypass ...string) error {
 		}
 		resolved, resolveErr := resolveServer(endpoint)
 		if resolveErr != nil {
-			return fmt.Errorf("resolve NOX endpoint %q: %w", endpoint, resolveErr)
+			return fmt.Errorf("resolve Way endpoint %q: %w", endpoint, resolveErr)
 		}
 		for _, ip := range resolved {
 			if !seen[ip.String()] {
@@ -73,7 +73,7 @@ func (m *Manager) Start(server, proxyAddr string, extraBypass ...string) error {
 		}
 	}
 	if len(ips) == 0 {
-		return errors.New("NOX profile has no resolvable endpoint")
+		return errors.New("Way profile has no resolvable endpoint")
 	}
 
 	m.old4, err = routeDefaults("-4")
@@ -104,7 +104,7 @@ func (m *Manager) Start(server, proxyAddr string, extraBypass ...string) error {
 		return err
 	}
 
-	// Keep the NOX transport pinned to the original physical gateway. Without
+	// Keep the Way transport pinned to the original physical gateway. Without
 	// these host routes the tunnel would recursively try to tunnel itself.
 	for _, ip := range ips {
 		if ip.To4() == nil && len(m.old6) == 0 {
@@ -122,7 +122,7 @@ func (m *Manager) Start(server, proxyAddr string, extraBypass ...string) error {
 		if err = runIP(args...); err != nil {
 			cleanup()
 			m.restoreRoutesLocked()
-			return fmt.Errorf("add NOX server bypass route: %w", err)
+			return fmt.Errorf("add Way server bypass route: %w", err)
 		}
 		m.serverRoute = append(m.serverRoute, ip.String()+routeMask(ip))
 	}

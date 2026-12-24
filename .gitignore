@@ -43,7 +43,7 @@ server.json
 client.json
 config.json
 *.conf
-Way.desktop
+/Way.desktop
 
 # Logs
 logs/

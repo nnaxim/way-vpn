@@ -11,9 +11,9 @@ const exec = promisify(execFile);
 const {serverError} = require('./server-error.cjs');
 const windows = process.platform === 'win32';
 const bin = app.isPackaged ? path.join(process.resourcesPath, 'bin') : path.resolve(__dirname, '../bin');
-const linuxBinary = path.join(bin, 'nox-linux');
-const binary = windows ? path.join(bin, 'nox.exe') : linuxBinary;
-const helper = app.isPackaged || windows ? binary : '/usr/local/libexec/nox-linux';
+const linuxBinary = path.join(bin, 'way-linux');
+const binary = windows ? path.join(bin, 'way.exe') : linuxBinary;
+const helper = app.isPackaged || windows ? binary : '/usr/local/libexec/way-linux';
 app.setName('Way');
 const smoke = process.argv.includes('--smoke');
 if (smoke) {
@@ -48,7 +48,7 @@ function waitForLine(child, accept, timeout = 10000) {
 
 async function startBackend() {
   daemon = spawn(binary, ['desktop-api'], {
-    env: {...process.env, NOX_DESKTOP_TOKEN: token},
+    env: {...process.env, WAY_DESKTOP_TOKEN: token},
     windowsHide: true, stdio: ['pipe', 'pipe', 'inherit']
   });
   const address = await waitForLine(daemon, line => /^127\.0\.0\.1:\d+$/.test(line));
@@ -68,7 +68,7 @@ async function request(method, route, payload, timeout = 15000) {
     signal: AbortSignal.timeout(timeout)
   });
   const body = await res.json();
-  if (!res.ok) throw new Error(body.error || 'Ошибка NOX');
+  if (!res.ok) throw new Error(body.error || 'Ошибка Way');
   return body;
 }
 
@@ -179,42 +179,40 @@ function register() {
     tunnelError = '';
     try { await stopTunnel(); } finally { await request('POST', '/v1/disconnect'); }
   }));
-  ipcMain.handle('pick-key', async () => {
-    const result = await dialog.showOpenDialog({title: 'Закрытый SSH-ключ', properties: ['openFile']});
-    return result.filePaths[0] || '';
-  });
   ipcMain.handle('provision', (event, settings) => exclusive(async () => {
-    const {host, name, key, password} = settings;
+    const {host, name, password} = settings;
+    if (!['install', 'upgrade'].includes(settings.action)) throw new Error('Выбери действие.');
     const upgradeFrom = settings.action === 'upgrade' ? settings.upgradeFrom : '';
     if (settings.action === 'upgrade' && !upgradeFrom) throw new Error('Выбери действующий профиль для обновления.');
-    const usePassword = settings.auth === "password";
-    const credentialMissing = usePassword ? !password || Buffer.byteLength(password) > 4096 : !key;
-    const port = Number(settings.port);
+    const port = 22;
     if (!/^[\da-z.:[\]-]{1,253}$/i.test(host) || host.startsWith('-') ||
-        !/^[\w.-]{1,48}$/.test(name) || credentialMissing || !Number.isInteger(port) || port < 1 || port > 65535)
-      throw new Error('Проверь адрес, порт, имя профиля и данные входа SSH.');
+        !/^[\w.-]{1,48}$/.test(name) || ['.', '..'].includes(name) || name.endsWith('.') ||
+        typeof password !== 'string' || !password || Buffer.byteLength(password) > 4096)
+      throw new Error('Проверь адрес VPS, имя профиля и пароль root.');
+    const existing = await request('GET', '/v1/profiles');
+    if (existing.some(p => p.name.toLowerCase() === name.toLowerCase()))
+      throw new Error('Профиль с таким именем уже есть. Укажи другое имя.');
     const {stdout} = await exec(binary, ['ssh-fingerprint', '-host', host, '-port', String(port)],
       {windowsHide: true, timeout: 20000}).catch(serverError);
     const fingerprint = stdout.trim();
     const confirmed = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
-      type: 'warning', title: 'Проверка SSH-ключа',
+      type: 'warning', title: 'Проверка сервера',
       message: `Подтверди отпечаток сервера ${host}`,
       detail: `${fingerprint}\nСверь отпечаток в панели VPS. ${upgradeFrom
         ? 'Служба перезапустится. В случае ошибки проверки Way восстановит прежний бинарник.'
-        : 'Way установит службу на UDP 443.'}`,
-      buttons: ['Отмена', upgradeFrom ? 'Совпадает, обновить' : 'Совпадает, установить'], defaultId: 0, cancelId: 0
+        : 'Way создаст отдельную службу и выберет свободный UDP-порт. Другие профили продолжат работать.'}`,
+      buttons: ['Отмена', upgradeFrom ? 'Совпадает, обновить' : 'Совпадает, добавить'], defaultId: 0, cancelId: 0
     });
     if (confirmed.response !== 1) return false;
     const args = ['provision', '-host', host, '-port', String(port), '-user', 'root',
       '-name', name, '-host-key', fingerprint, '-hop=', '-desktop', '-bin', linuxBinary];
     if (upgradeFrom) args.push('-upgrade-from', upgradeFrom);
-    if (usePassword) args.push('-password-stdin');
-    else args.push('-key', key);
+    args.push('-password-stdin');
     const install = exec(binary, args, {windowsHide: true, timeout: 150000});
     install.child.stdin.on('error', () => {});
-    install.child.stdin.end(usePassword ? password : undefined);
-    await install.catch(serverError);
-    return true;
+    install.child.stdin.end(password);
+    const {stdout: output} = await install.catch(serverError);
+    return {port: output.match(/^WAY_UDP_PORT=(\d+)\s*$/m)?.[1] || '443'};
   }));
 }
 
@@ -238,7 +236,7 @@ else {
     await window.loadFile(path.join(__dirname, 'index.html'));
     if (smoke) {
       const result = await window.webContents.executeJavaScript(
-        'Promise.all([window.nox.status(), window.nox.profiles(), window.nox.readiness()]).then(([status, profiles, tun]) => ({state: status.state, profiles: profiles.length, tun, title: document.querySelector("h1").textContent, hasUpgrade: !!document.querySelector("#server-action option[value=upgrade]"), hasProtocol: !!document.querySelector("#protocol"), background: getComputedStyle(document.body).backgroundColor}))'
+        'Promise.all([window.way.status(), window.way.profiles(), window.way.readiness()]).then(([status, profiles, tun]) => ({state: status.state, profiles: profiles.length, tun, title: document.querySelector("h1").textContent, hasUpgrade: !!document.querySelector("#server-action option[value=upgrade]"), hasProtocol: !!document.querySelector("#protocol"), background: getComputedStyle(document.body).backgroundColor}))'
       );
       result.resizable = window.isResizable();
       result.size = window.getContentSize();
@@ -257,7 +255,8 @@ else {
       }
       if (['connection', 'servers', 'stats'].some(id => !result[id].visible || result[id].overflow) ||
           !result.tun.helper || !result.tun.policy || !result.tun.driver || !result.hasUpgrade || !result.hasProtocol ||
-          await window.webContents.executeJavaScript("!!document.querySelector('#tun, #setup-tun')"))
+          await window.webContents.executeJavaScript(`Boolean(document.querySelector('#tun, #setup-tun, [name="port"], [name="auth"], #key')) ||
+            !document.querySelector('input[name="password"][required]') || !!document.querySelector('header').textContent.trim() || !document.querySelector('header .logo')`))
         throw new Error(JSON.stringify(result));
       console.log(JSON.stringify(result));
       quitting = true;

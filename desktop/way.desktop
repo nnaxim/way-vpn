@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=NOX
+Name=Way
 Comment=Private network client
-Exec=nox-desktop
-Icon=nox-icon
+Exec=way-desktop
+Icon=way-icon
 Terminal=false
 Categories=Network;Utility;
 StartupNotify=true

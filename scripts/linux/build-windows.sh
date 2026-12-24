@@ -4,9 +4,9 @@ set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
-APP_NAME="NOX"
+APP_NAME="Way"
 ARCH="amd64"
-OUT_DIR="$ROOT/dist/NOX-Windows-x64"
+OUT_DIR="$ROOT/dist/Way-Windows-x64"
 RUNTIME_DIR="$OUT_DIR/runtime"
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"; rm -f "$ROOT/desktop/rsrc_windows_amd64.syso"' EXIT
@@ -36,11 +36,11 @@ echo '[1/4] Устанавливаю генератор Windows manifest/icon re
 env GOOS="$(go env GOHOSTOS)" GOARCH="$(go env GOHOSTARCH)" CGO_ENABLED=0 CC="" GOBIN="$WORK_DIR/bin" go install github.com/akavel/rsrc@v0.10.2
 "$WORK_DIR/bin/rsrc" \
   -manifest desktop/windows/manifest.xml \
-  -ico desktop/assets/nox-icon.ico \
+  -ico desktop/assets/way-icon.ico \
   -o desktop/rsrc_windows_amd64.syso
 
-echo '[2/4] Собираю NOX.exe для Windows x64...'
-go build -trimpath -ldflags='-H windowsgui' -o "$OUT_DIR/NOX.exe" ./desktop
+echo '[2/4] Собираю Way.exe для Windows x64...'
+go build -trimpath -ldflags='-H windowsgui' -o "$OUT_DIR/Way.exe" ./desktop
 
 # Runtime dependencies are pinned and verified before extraction.
 TUN_URL='https://github.com/xjasonlyu/tun2socks/releases/download/v2.6.0/tun2socks-windows-amd64.zip'
@@ -67,19 +67,19 @@ install -m 0644 "$WINTUN_DLL" "$RUNTIME_DIR/wintun.dll"
 
 cp README-WINDOWS.txt "$OUT_DIR/README.txt"
 cat > "$OUT_DIR/BUILD-INFO.txt" <<INFO
-NOX Windows x64 build
+Way Windows x64 build
 Built on: $(date -u '+%Y-%m-%d %H:%M:%S UTC')
 Go: $(go version)
 Target: windows/amd64
 
 This is an experimental development build. Test on a disposable Windows machine first.
-Run NOX.exe as Administrator for system TUN mode. Keep runtime/ next to NOX.exe.
+Run Way.exe as Administrator for system TUN mode. Keep runtime/ next to Way.exe.
 INFO
 
 echo '[4/4] Создаю ZIP для передачи...'
 mkdir -p "$ROOT/dist"
-rm -f "$ROOT/dist/NOX-Windows-x64.zip"
-(cd "$ROOT/dist" && zip -qr NOX-Windows-x64.zip NOX-Windows-x64)
+rm -f "$ROOT/dist/Way-Windows-x64.zip"
+(cd "$ROOT/dist" && zip -qr Way-Windows-x64.zip Way-Windows-x64)
 echo
-echo "ГОТОВО: $ROOT/dist/NOX-Windows-x64.zip"
-echo "EXE:    $OUT_DIR/NOX.exe"
+echo "ГОТОВО: $ROOT/dist/Way-Windows-x64.zip"
+echo "EXE:    $OUT_DIR/Way.exe"

@@ -9,21 +9,21 @@ deps:
 # Linux amd64 server is shipped next to the desktop app and uploaded by the VPS installer.
 build-server:
 	mkdir -p $(BIN)
-	GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o $(BIN)/nox-linux ./cmd/nox
+	GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o $(BIN)/way-linux ./cmd/way
 
 build-linux: build-server
 
 build:
 	mkdir -p $(BIN)
-	go build -trimpath -o $(BIN)/nox ./cmd/nox
+	go build -trimpath -o $(BIN)/way ./cmd/way
 
 test:
 	go test ./...
 
 desktop: build-server
 	mkdir -p $(BIN)
-	go build -trimpath -o $(BIN)/nox-desktop ./desktop
-	cp desktop/assets/nox-icon.png $(BIN)/nox-icon.png
+	go build -trimpath -o $(BIN)/way-desktop ./desktop
+	cp desktop/assets/way-icon.png $(BIN)/way-icon.png
 
 desktop-linux: desktop
 

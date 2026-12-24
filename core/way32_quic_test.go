@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/quic-go/quic-go"
-	"nox/protocol/v3"
+	"way/protocol/v3"
 )
 
 func TestWay32LocalQUIC(t *testing.T) {

@@ -19,7 +19,7 @@ import (
 	"sync"
 	"time"
 
-	"nox/protocol/v3"
+	"way/protocol/v3"
 
 	"github.com/coder/websocket"
 	"github.com/hashicorp/yamux"
@@ -273,7 +273,7 @@ func dialQUIC(ctx context.Context, tr *quic.Transport, p *Profile, t Transport) 
 		return nil, err
 	}
 	tc := &tls.Config{
-		ServerName:         "nox",
+		ServerName:         "way",
 		InsecureSkipVerify: true, // реальная проверка — по пину ниже
 		NextProtos:         []string{"h3"},
 		MinVersion:         tls.VersionTLS13,
@@ -455,7 +455,7 @@ func openV3(s Session, addr string) (Stream, error) {
 		return fail(err)
 	}
 	if frame.Type != v3.FrameOpenResult || frame.StreamID != 1 || frame.Flags != 0 || len(frame.Payload) != 1 {
-		return fail(errors.New("invalid NOX v3 open response"))
+		return fail(errors.New("invalid Way v3 open response"))
 	}
 	if frame.Payload[0] != 0 {
 		return fail(errRemoteDial)

@@ -1,4 +1,4 @@
-# NOX v3 development changelog
+# Way v3 development changelog
 
 - Introduced a separately versioned application-frame codec under `protocol/v3`.
 - Added frame type definitions for handshake, stream open/result, data, close, keepalive and graceful shutdown.

@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"nox/protocol/v3"
+	"way/protocol/v3"
 )
 
 const flowIdle = 45 * time.Second

@@ -10,7 +10,7 @@
 </head>
 <body>
 <header>
-  <svg class="logo" viewBox="0 0 36 24"><path d="M2 4l7 16 8-16 7 16 9-16" stroke-width="4"/></svg>Way
+  <svg class="logo" viewBox="0 0 36 24"><path d="M2 4l7 16 8-16 7 16 9-16" stroke-width="4"/></svg>
   <button id="min" aria-label="Свернуть"><svg><path d="M6 12h12"/></svg></button>
   <button id="close" aria-label="Закрыть"><svg><path d="M6 6l12 12M6 18L18 6"/></svg></button>
 </header>
@@ -40,24 +40,14 @@
  <form id="provision" class="box">
     <h2>Настройка VPS</h2>
     <label>Действие<select name="action" id="server-action">
-      <option value="install">Установить на чистый VPS</option>
+      <option value="install">Добавить профиль на VPS</option>
       <option value="upgrade">Обновить существующий сервер</option>
     </select></label>
     <label id="upgrade-field" hidden>Текущий профиль <select name="upgradeFrom" id="upgrade-source"></select></label>
-    <div class="form-row">
-      <label>Адрес<input name="host" required placeholder="vpn.example.com"></label>
-      <label>SSH-порт<input name="port" type="number" value="22" min="1" max="65535" required></label>
-    </div>
-    <label>Имя профиля<input name="name" required placeholder="my-vps"></label>
-    <label>Вход по SSH
-      <select name="auth" id="auth">
-        <option value="password">Пароль root</option>
-        <option value="key">SSH-ключ</option>
-      </select>
-    </label>
-    <label id="password-input">Пароль root<input name="password" type="password" autocomplete="off"></label>
-    <label id="key-input" hidden>SSH-ключ <button id="key" type="button">Выбрать файл</button></label>
-    <button class="primary" id="provision-submit">Установить Way</button>
+    <label>Адрес VPS<input name="host" required placeholder="vpn.example.com" autocomplete="off"></label>
+    <label>Имя профиля<input name="name" required maxlength="48" placeholder="my-vps" autocomplete="off"></label>
+    <label>Пароль root<input name="password" type="password" required autocomplete="off"></label>
+    <button class="primary" id="provision-submit">Добавить профиль</button>
   </form>
 </section>
 <section id="stats" hidden>

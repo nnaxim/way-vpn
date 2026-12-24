@@ -10,8 +10,8 @@ import (
 	"strings"
 
 	"golang.org/x/crypto/ssh"
-	"nox/core"
-	"nox/protocol/v3"
+	"way/core"
+	"way/protocol/v3"
 )
 
 // Do not parse a shell banner or SSH warning as a remote path.
@@ -29,10 +29,7 @@ func upgrade(c *ssh.Client, options Options, binary string, logf Logf) (_ *core.
 	if !regexp.MustCompile(`^[A-Za-z0-9._-]{1,48}$`).MatchString(options.UpgradeFrom) {
 		return nil, errors.New("выбери действующий профиль для этого VPS")
 	}
-	dir, err := core.ProfilesDir()
-	if err != nil {
-		return nil, err
-	}
+	dir := options.OutDir
 	profile, err := core.LoadProfile(filepath.Join(dir, options.UpgradeFrom+".json"))
 	if err != nil {
 		return nil, err
@@ -53,12 +50,16 @@ func upgrade(c *ssh.Client, options Options, binary string, logf Logf) (_ *core.
 		}
 		return nil, err
 	}
-	if _, err := run(c, "mkdir /run/lock/nox-provision", nil); err != nil {
+	target, err := serviceFor(profile.Instance)
+	if err != nil {
+		return nil, errors.New("в профиле нет идентификатора службы Way. Добавь отдельный профиль")
+	}
+	if _, err := run(c, "mkdir /run/lock/way-provision", nil); err != nil {
 		return nil, errors.New("не удалось взять блокировку обновления на VPS")
 	}
-	defer run(c, "rmdir /run/lock/nox-provision", nil)
-	if _, err := run(c, "test -x /usr/local/bin/nox && test -f /etc/nox/server.json && systemctl is-active --quiet nox && systemctl show -p ExecStart --value nox | grep -Fq 'path=/usr/local/bin/nox ;'", nil); err != nil {
-		return nil, errors.New("не найдена работающая система NOX с ожидаемым путём /usr/local/bin/nox")
+	defer run(c, "rmdir /run/lock/way-provision", nil)
+	if _, err := run(c, "test -x "+target.bin+" && test -f "+target.config+" && systemctl is-active --quiet "+target.name+" && systemctl show -p ExecStart --value "+target.name+" | grep -Fq 'path="+target.bin+" ;'", nil); err != nil {
+		return nil, errors.New("не найдена работающая служба этого профиля Way")
 	}
 	work, err := createUpgradeDir(func(cmd string) (string, error) { return run(c, cmd, nil) })
 	if err != nil {
@@ -69,7 +70,7 @@ func upgrade(c *ssh.Client, options Options, binary string, logf Logf) (_ *core.
 	complete := false
 	defer func() {
 		if switched && !complete {
-			_, err := run(c, fmt.Sprintf("mv -f %s/previous /usr/local/bin/nox && systemctl restart nox && systemctl is-active --quiet nox", work), nil)
+			_, err := run(c, fmt.Sprintf("mv -f %s/previous %s && systemctl restart %s && systemctl is-active --quiet %s", work, target.bin, target.name, target.name), nil)
 			if err != nil {
 				resultErr = errors.Join(resultErr, fmt.Errorf("откат требует проверки, резервная папка %s: %w", work, err))
 				return
@@ -84,11 +85,11 @@ func upgrade(c *ssh.Client, options Options, binary string, logf Logf) (_ *core.
 		return nil, err
 	}
 	defer file.Close()
-	if _, err = run(c, fmt.Sprintf("cat > %s/next && chmod 0755 %s/next && cp -p /usr/local/bin/nox %s/previous", work, work, work), file); err != nil {
+	if _, err = run(c, fmt.Sprintf("cat > %s/next && chmod 0755 %s/next && cp -p %s %s/previous", work, work, target.bin, work), file); err != nil {
 		return nil, err
 	}
 	switched = true
-	if _, err = run(c, fmt.Sprintf("mv -f %s/next /usr/local/bin/nox && systemctl restart nox && systemctl is-active --quiet nox", work), nil); err != nil {
+	if _, err = run(c, fmt.Sprintf("mv -f %s/next %s && systemctl restart %s && systemctl is-active --quiet %s", work, target.bin, target.name, target.name), nil); err != nil {
 		return nil, err
 	}
 	profile.Name = options.Name
@@ -96,7 +97,7 @@ func upgrade(c *ssh.Client, options Options, binary string, logf Logf) (_ *core.
 	if err = core.NewEngine(profile).VerifyV3(); err != nil {
 		return nil, fmt.Errorf("Way 3.2 не ответил, выполняется откат: %w", err)
 	}
-	if err = profile.Save(output); err != nil {
+	if err = profile.SaveNew(output); err != nil {
 		return nil, err
 	}
 	complete = true

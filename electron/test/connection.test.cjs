@@ -17,12 +17,20 @@ function fixture(platform) {
     isPackaged: true, setName() {}, on() {}, quit() {},
     requestSingleInstanceLock: () => false
   };
-  const electron = {app, ipcMain: {on() {}, handle: (name, fn) => { handlers[name] = fn; }}};
+  const electron = {app,
+    BrowserWindow: {fromWebContents: () => ({})},
+    dialog: {showMessageBox: async () => ({response: 1})},
+    ipcMain: {on() {}, handle: (name, fn) => { handlers[name] = fn; }}};
   const source = readFileSync(path.join(__dirname, '../main.cjs'), 'utf8');
   const context = {
     process: {platform, argv: [], resourcesPath: '/app/resources'},
     __dirname: '/app/resources/app', AbortSignal, setTimeout, clearTimeout, Buffer,
     require(name) {
+      if (name === 'node:util') return {promisify: () => (binary, args) => {
+        calls.push([binary, ...args]);
+        const stdout = args[0] === 'ssh-fingerprint' ? 'SHA256:test' : 'WAY_UDP_PORT=31000\n';
+        return Object.assign(Promise.resolve({stdout}), {child});
+      }};
       if (name === 'node:path') return path.posix;
       if (name === 'electron') return electron;
       if (name === './server-error.cjs') return require('../server-error.cjs');
@@ -56,8 +64,8 @@ for (const platform of ['win32', 'linux']) {
     const connecting = handlers.connect(null, 'test', false);
     await launched;
     assert.deepEqual(calls.at(-1), platform === 'win32'
-      ? ['/app/resources/bin/nox.exe', 'tun-helper', '192.0.2.1', '192.0.2.2']
-      : ['/usr/bin/pkexec', '/app/resources/bin/nox-linux', 'tun-helper', '192.0.2.1', '192.0.2.2']);
+      ? ['/app/resources/bin/way.exe', 'tun-helper', '192.0.2.1', '192.0.2.2']
+      : ['/usr/bin/pkexec', '/app/resources/bin/way-linux', 'tun-helper', '192.0.2.1', '192.0.2.2']);
     assert.equal((await handlers.status()).state, 'connecting');
     child.stdout.write('READY\n');
     await connecting;
@@ -90,4 +98,27 @@ test('unexpected helper exit disconnects even with a hidden renderer', async () 
   child.emit('close', 1);
   assert.equal(calls.at(-1), '/v1/disconnect');
   assert.equal((await handlers.status()).state, 'error');
+});
+
+test('provision uses port 22, fingerprint confirmation and a password on stdin', async () => {
+  const {handlers, child, calls} = fixture('win32');
+  assert.equal(handlers['pick-key'], undefined);
+  const settings = {host: '192.0.2.1', name: 'another', action: 'install', password: 'local-test-only', port: 2222};
+  const result = await handlers.provision({}, settings);
+  assert.equal(result.port, '31000');
+  const args = calls.at(-1);
+  assert.equal(args[1], 'provision');
+  assert.equal(args[args.indexOf('-port') + 1], '22');
+  assert.equal(args[args.indexOf('-host-key') + 1], 'SHA256:test');
+  assert.ok(args.includes('-password-stdin'));
+  assert.ok(!args.includes('-key') && !args.includes(settings.password));
+  assert.equal(child.stdin.read().toString(), settings.password);
+});
+
+test('rejects duplicate names and empty passwords before contacting SSH', async () => {
+  const {handlers, calls} = fixture('linux');
+  const settings = {host: '192.0.2.1', name: 'TEST', action: 'install', password: 'local-test-only'};
+  await assert.rejects(handlers.provision({}, settings), /уже есть/);
+  await assert.rejects(handlers.provision({}, {...settings, name: 'new', password: ''}), /пароль/);
+  assert.deepEqual(calls, ['/v1/profiles']);
 });

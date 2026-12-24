@@ -1,4 +1,4 @@
-module nox
+module way
 
 go 1.26.0
 

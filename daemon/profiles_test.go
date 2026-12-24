@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"nox/core"
+	"way/core"
 )
 
 func TestRemoveProfile(t *testing.T) {

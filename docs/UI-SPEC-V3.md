@@ -1,4 +1,4 @@
-# NOX Desktop v3 — UI specification
+# Way Desktop v3 — UI specification
 
 ## Visual direction
 
@@ -6,12 +6,12 @@ Quiet, precise, compact. Dark graphite background, restrained violet accent, gre
 
 ## Main window
 
-- Header: NOX mark, current profile, settings button.
+- Header: Way mark, current profile, settings button.
 - Primary connection card: large state label, endpoint/location, one clear Connect/Disconnect action.
 - Session facts: actual transport, tunnel mode, assigned interface, uptime.
 - Traffic: upload/download rates and session totals. If unavailable, show “—”, never fabricated zeros that imply measurement.
 - Routing selector: Smart / Global / Direct with one-line descriptions.
-- Import: paste `nox://` or open profile file; show server, transport and credential warning before save.
+- Import: paste `way://` or open profile file; show server, transport and credential warning before save.
 
 ## Navigation
 

@@ -8,7 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"nox/protocol/v3"
+	"way/protocol/v3"
 	"strconv"
 	"time"
 )

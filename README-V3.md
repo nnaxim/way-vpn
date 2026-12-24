@@ -1,10 +1,10 @@
-# NOX v3 development snapshot
+# Way v3 development snapshot
 
 This package is a **v3 development foundation**, not a production VPN release.
 
 ## Included
 
-- Existing NOX 2.0 codebase retained as the compatibility baseline.
+- Existing Way 2.0 codebase retained as the compatibility baseline.
 - New isolated `protocol/v3` bounded binary frame codec and unit tests.
 - Protocol architecture/security design: `docs/PROTOCOL-V3-DESIGN.md`.
 - Desktop UX specification: `docs/UI-SPEC-V3.md`.

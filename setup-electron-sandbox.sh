@@ -2,8 +2,8 @@
 set -eu
 
 cache=${XDG_CACHE_HOME:-"$HOME/.cache"}
-runtime=/opt/nox-electron/41.0.2
-profile=/etc/apparmor.d/nox-electron-41-0-2
+runtime=/opt/way-electron/41.0.2
+profile=/etc/apparmor.d/way-electron-41-0-2
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
 
@@ -22,7 +22,7 @@ cat > "$staging/profile" <<'PROFILE'
 abi <abi/4.0>,
 include <tunables/global>
 
-profile nox-electron-41-0-2 /opt/nox-electron/41.0.2/electron flags=(unconfined) {
+profile way-electron-41-0-2 /opt/way-electron/41.0.2/electron flags=(unconfined) {
     userns,
 }
 PROFILE

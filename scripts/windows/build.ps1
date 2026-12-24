@@ -7,10 +7,10 @@ try {
   $env:CGO_ENABLED = '0'
   $env:GOARCH = 'amd64'
   $env:GOOS = 'linux'
-  go build -trimpath -ldflags="-s -w" -o bin/nox-linux ./cmd/nox
+  go build -trimpath -ldflags="-s -w" -o bin/way-linux ./cmd/way
   if ($LASTEXITCODE) { throw 'Linux server build failed' }
   $env:GOOS = 'windows'
-  go build -trimpath -ldflags="-s -w" -o bin/nox.exe ./cmd/nox
+  go build -trimpath -ldflags="-s -w" -o bin/way.exe ./cmd/way
   if ($LASTEXITCODE) { throw 'Windows client build failed' }
   if (!$SkipRestore) {
     & "$PSScriptRoot\install-runtime.ps1"

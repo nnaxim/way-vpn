@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
-$('min').onclick = window.nox.minimize;
-$('close').onclick = window.nox.close;
+$('min').onclick = window.way.minimize;
+$('close').onclick = window.way.close;
 $('message').onclick = () => message('');
 for (let i=0; i<96; i++) {
   const tick = document.createElementNS('http://www.w3.org/2000/svg','path');
@@ -11,7 +11,7 @@ for (let i=0; i<96; i++) {
 const regions = new Intl.DisplayNames(['ru'], {type:'region'});
 const flag = code => code ? String.fromCodePoint(...Array.from(code, c => c.charCodeAt(0)+127397)) : '🌐';
 let connecting = false, timer;
-let profiles = [], state = 'stopped', sshKey = '', locked = false;
+let profiles = [], state = 'stopped', locked = false;
 let operation = 0, prerequisites;
 const versionLabel = version => ({1:'1', 2:'2', 3:'3.0', 31:'3.1',32:'3.2'})[version] || 'Нет данных';
 const labels = {stopped:'Отключено', connecting:'Подключение', connected:'Подключено', error:'Ошибка'};
@@ -35,7 +35,7 @@ function refreshSelection() {
   $('open-vps').hidden = !profile || profile.version === 32;
   $('profiles').hidden = !profile;
   $('protocol').textContent = versionLabel(profile?.version);
-  $('endpoint').textContent = profile?.server || 'Добавь VPS';
+  $('endpoint').textContent = profile ? [profile.server, profile.udpPort && 'UDP ' + profile.udpPort].filter(Boolean).join(' · ') : 'Добавь VPS';
   const connected = state === 'connected' || state === 'connecting';
   const phase = connecting ? 'connecting' : state;
   $('connection').dataset.state = phase;
@@ -51,6 +51,7 @@ function refreshSelection() {
   $('tun-note').hidden = !prerequisites || !needsTun;
   $('tun-note').textContent = prerequisites?.message || '';
   $('test').disabled = locked || !profile;
+  $('provision-submit').disabled = locked;
   $('profiles').disabled = locked || connected;
   for (const button of $('saved').querySelectorAll('button')) {
     const active = connected && button.value === profile?.name;
@@ -60,7 +61,7 @@ function refreshSelection() {
 }
 async function loadProfiles(preferred = $('profiles').value || localStorage.getItem('way-profile')) {
   $('diagnostics').hidden = true;
-  profiles = await window.nox.profiles();
+  profiles = await window.way.profiles();
   const previous = $('upgrade-source').value;
   $('upgrade-source').replaceChildren(...profiles.map(({name,country}) => new Option(flag(country) + '  ' + name, name)));
   if (profiles.some(profile => profile.name === previous)) $('upgrade-source').value = previous;
@@ -83,7 +84,7 @@ function bytes(n) {
 }
 async function refreshStatus() {
   const snapshot = operation;
-  const status = await window.nox.status();
+  const status = await window.way.status();
   if (snapshot !== operation || locked) return;
   state = status.state;
   if (['connected','connecting'].includes(state) && status.profile && profiles.some(profile => profile.name === status.profile))
@@ -147,27 +148,23 @@ $('open-vps').onclick = () => {
 $('connect').onclick = () => {
   const active = ['connected','connecting'].includes(state);
   connecting = true;
-  return perform(() => active ? window.nox.disconnect() :
-    window.nox.connect(selected().name), '')
+  return perform(() => active ? window.way.disconnect() :
+    window.way.connect(selected().name), '')
     .finally(() => { connecting = false; refreshSelection(); });
 };
 $('test').onclick = () => perform(async () => {
-  const results = await window.nox.test(selected().name);
+  const results = await window.way.test(selected().name);
   $('diagnostics').hidden = false;
   $('diagnostics').textContent = results.map(row => row.ok ?
     `${row.transport.toUpperCase()} · ${row.rtt_ms} мс · ↓ ${row.down_mbps.toFixed(1)} / ↑ ${row.up_mbps.toFixed(1)} Мбит/с` :
     `${row.transport.toUpperCase()} · ${row.error || 'Сервер не ответил'}`).join('\n');
 }, 'Проверка соединения…');
-$('key').onclick = async () => {
-  const key = await window.nox.pickKey();
-  if (key) { sshKey = key; $('key').textContent = key.split('/').pop(); }
-};
-function profileRow({name, country, version}) {
+function profileRow({name, country, version, udpPort}) {
   const row = document.createElement('div');
   row.innerHTML = '<span></span><div class="place"><b></b><small></small></div><button><svg viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6"/></svg></button>';
   row.querySelector('span').textContent = flag(country);
   row.querySelector('b').textContent = name;
-  row.querySelector('small').textContent = [country && regions.of(country), 'Way ' + versionLabel(version)].filter(Boolean).join(' · ');
+  row.querySelector('small').textContent = [country && regions.of(country), 'Way ' + versionLabel(version), udpPort && 'UDP ' + udpPort].filter(Boolean).join(' · ');
   const button = row.querySelector('button');
   button.value = name;
   button.setAttribute('aria-label', 'Удалить профиль ' + name);
@@ -182,21 +179,15 @@ $('confirm-remove').onclick = () => {
   const name = $('remove-name').textContent;
   $('remove-dialog').close();
   return perform(async () => {
-    await window.nox.removeProfile(name);
+    await window.way.removeProfile(name);
     await loadProfiles();
     message('Профиль удалён');
   }, 'Удаление профиля…');
 };
-$('auth').onchange = () => {
-  const usePassword = $('auth').value === 'password';
-  $('password-input').hidden = !usePassword;
-  $('key-input').hidden = usePassword;
-  if (!usePassword) $('provision').elements.password.value = '';
-};
 $('server-action').onchange = () => {
   const upgrade = $('server-action').value === 'upgrade';
   $('upgrade-field').hidden = !upgrade;
-  $('provision-submit').textContent = upgrade ? 'Обновить сервер' : 'Установить Way';
+  $('provision-submit').textContent = upgrade ? 'Обновить сервер' : 'Добавить профиль';
   if (upgrade) {
     const current = profiles.find(profile => profile.name === $('upgrade-source').value);
     const form = $('provision');
@@ -213,14 +204,19 @@ $('upgrade-source').onchange = $('server-action').onchange;
 $('provision').onsubmit = event => {
   event.preventDefault();
   const settings = Object.fromEntries(new FormData(event.currentTarget));
-  settings.key = sshKey;
+  settings.host = settings.host.trim();
+  settings.name = settings.name.trim();
   event.currentTarget.elements.password.value = '';
   return perform(async () => {
-    if (!await window.nox.provision(settings)) return;
+    if (profiles.some(p => p.name.toLowerCase() === settings.name.toLowerCase()))
+      throw new Error('Профиль с таким именем уже есть. Укажи другое имя.');
+    const result = await window.way.provision(settings);
+    if (!result) return;
+    event.target.elements.name.value = '';
     await loadProfiles(settings.name);
     showPanel('connection');
-    message(settings.action === 'upgrade' ? 'Сервер обновлён. Проверка Way 3.2 пройдена.' : 'Сервер установлен. Профиль готов к подключению.');
-  }, settings.action === 'upgrade' ? 'Обновление сервера…' : 'Установка на VPS…');
+    message(settings.action === 'upgrade' ? 'Сервер обновлён. Проверка Way 3.2 пройдена.' : `Профиль добавлен. Разреши UDP ${result.port} в панели VPS.`);
+  }, settings.action === 'upgrade' ? 'Обновление сервера…' : 'Создание профиля…');
 };
-Promise.all([loadProfiles(), window.nox.readiness()]).then(([, ready]) => { prerequisites = ready; refreshSelection(); return refreshStatus(); }).catch(error => message(error.message, true));
+Promise.all([loadProfiles(), window.way.readiness()]).then(([, ready]) => { prerequisites = ready; refreshSelection(); return refreshStatus(); }).catch(error => message(error.message, true));
 setInterval(() => { if (!document.hidden) refreshStatus().catch(() => {}); }, 1300);

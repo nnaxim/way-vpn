@@ -74,7 +74,7 @@ func quicConfig() *quic.Config {
 // Привязка аутентификации к конкретной TLS-сессии (replay/MITM не проходят).
 func authTag(c quic.Connection, psk string) ([]byte, error) {
 	st := c.ConnectionState().TLS
-	ek, err := st.ExportKeyingMaterial("nox-auth", nil, 32)
+	ek, err := st.ExportKeyingMaterial("way-auth", nil, 32)
 	if err != nil {
 		return nil, err
 	}

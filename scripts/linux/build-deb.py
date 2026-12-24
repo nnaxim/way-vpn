@@ -66,14 +66,14 @@ def write_data(archive):
     url = "https://github.com/xjasonlyu/tun2socks/releases/download/v2.7.0/tun2socks-linux-amd64.zip"
     with download(url, "a612baa287a3b6de6221f74fd02b442a50888508227ecf51e1288a5ccbb77381", BIN / "tun-linux.zip") as tun:
         add(archive, RES + "/bin/runtime/tun2socks", tun.read("tun2socks-linux-amd64"), 0o755)
-    add(archive, RES + "/bin/nox-linux", (BIN / "nox-linux").read_bytes(), 0o755)
+    add(archive, RES + "/bin/way-linux", (BIN / "way-linux").read_bytes(), 0o755)
     add(archive, RES + "/licenses/tun2socks.txt", (ROOT / "licenses/tun2socks.txt").read_bytes())
     for name in PACKAGE["build"]["files"] + ["package.json"]:
         add(archive, RES + "/app/" + name, (APP / name).read_bytes())
     add(archive, "usr/share/icons/hicolor/128x128/apps/way-vpn.png", (APP / "way.png").read_bytes())
     add(archive, "usr/share/applications/way-vpn.desktop", """[Desktop Entry]
 Type=Application
-Name=Way VPN
+Name=Way
 Exec=/opt/Way/way-vpn
 Icon=way-vpn
 Categories=Network;
@@ -133,7 +133,7 @@ def member(out, name, data):
 if __name__ == "__main__":
     BIN.mkdir(exist_ok=True)
     OUT.parent.mkdir(exist_ok=True)
-    subprocess.run(["go", "build", "-trimpath", "-ldflags=-s -w", "-o", "bin/nox-linux", "./cmd/nox"],
+    subprocess.run(["go", "build", "-trimpath", "-ldflags=-s -w", "-o", "bin/way-linux", "./cmd/way"],
                    cwd=ROOT, check=True, env=dict(os.environ, GOOS="linux", GOARCH="amd64", CGO_ENABLED="0"))
     with tempfile.TemporaryDirectory(dir=OUT.parent) as tmp:
         target = Path(tmp) / OUT.name

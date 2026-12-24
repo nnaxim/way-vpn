@@ -1,4 +1,4 @@
-# NOX wire protocol v2 notes
+# Way wire protocol v2 notes
 
 This document describes the additions in this development revision. It is not a formal security specification.
 
@@ -8,7 +8,7 @@ The first byte is the UTF-8 destination address length (1..255), followed by `ho
 
 ## UDP datagram stream
 
-A UDP request uses one NOX session stream per datagram:
+A UDP request uses one Way session stream per datagram:
 
 ```text
 0x00 | 0x02 | address_length:u8 | host:port | payload_length:u16be | payload
@@ -39,7 +39,7 @@ Fragmented SOCKS UDP datagrams are rejected. Only the no-auth method is supporte
 ## Security and limitations
 
 - This is custom application framing over QUIC/TLS or WSS, not a custom transport protocol.
-- QUIC uses TLS 1.3. The NOX PSK authentication is custom and has not been independently audited.
+- QUIC uses TLS 1.3. The Way PSK authentication is custom and has not been independently audited.
 - WSS still relies on possession of a PSK-derived secret URL path; it does not yet have the same explicit per-session exporter HMAC handshake as QUIC.
 - The existing UDP obfuscation wrapper is not encryption or authenticated encryption. Do not rely on it for confidentiality or integrity.
 - UDP uses one stream per datagram in this revision. It is correct as a first interoperable implementation, but has more overhead than a persistent multiplexed UDP association.

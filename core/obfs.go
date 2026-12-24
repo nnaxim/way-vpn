@@ -22,7 +22,7 @@ type obfsConn struct {
 }
 
 func newObfs(pc net.PacketConn, psk string) *obfsConn {
-	k := sha256.Sum256([]byte("nox-obfs|" + psk))
+	k := sha256.Sum256([]byte("way-obfs|" + psk))
 	return &obfsConn{
 		PacketConn: pc,
 		key:        k[:],

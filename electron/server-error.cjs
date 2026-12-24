@@ -6,9 +6,9 @@ function serverError(error) {
   const rollback = lines.find(line => line.startsWith('откат требует проверки'));
   if (rollback) throw new Error(rollback);
   if (reason && /unable to authenticate|no supported methods/i.test(reason))
-    throw new Error('Сервер отклонил вход по SSH. Проверь пароль или ключ.');
+    throw new Error('Сервер отклонил вход по SSH. Проверь пароль root и разрешён ли вход по паролю.');
   if (reason && /connection refused|i\/o timeout/i.test(reason))
-    throw new Error('Не удалось подключиться по SSH. Проверь адрес и порт.');
+    throw new Error('Не удалось подключиться по SSH. Проверь адрес VPS и доступность SSH.');
   throw new Error(reason || 'Не удалось выполнить команду на VPS. Проверь подключение по SSH.');
 }
 module.exports = {serverError};

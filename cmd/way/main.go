@@ -18,25 +18,25 @@ import (
 	"strings"
 	"time"
 
-	"nox/core"
-	"nox/daemon"
-	"nox/provision"
+	"way/core"
+	"way/daemon"
+	"way/provision"
 )
 
-const usage = `nox — протокол для обхода блокировок
+const usage = `way — протокол для обхода блокировок
 
   Сервер (на VPS):
-    nox server -config /etc/nox/server.json
-    nox pin -cert /var/lib/nox/cert.pem
+    way server -config /etc/way/server.json
+    way pin -cert /var/lib/way/cert.pem
 
   С твоего ПК:
-    nox provision -host IP [-user root] [-key ~/.ssh/id] [-pass X] [-name my]
-                  [-domain d.com] [-bin bin/nox-linux] [-hop 20000-30000]
-    nox test    -profile NAME|FILE|nox://...      проверка всех транспортов + выход в сеть
-    nox client  -profile NAME|FILE|nox://... [-listen 127.0.0.1:1080]
-    nox link    -profile NAME                      ссылка для импорта в приложение
-    nox import  -link nox://... [-name N]
-    nox daemon  [-listen 127.0.0.1:9090] [-proxy 127.0.0.1:1080]   API для UI`
+    way provision -host IP [-user root] [-pass X] [-name my]
+                  [-domain d.com] [-bin bin/way-linux] [-hop 20000-30000]
+    way test    -profile NAME|FILE|way://...      проверка всех транспортов + выход в сеть
+    way client  -profile NAME|FILE|way://... [-listen 127.0.0.1:1080]
+    way link    -profile NAME                      ссылка для импорта в приложение
+    way import  -link way://... [-name N]
+    way daemon  [-listen 127.0.0.1:9090] [-proxy 127.0.0.1:1080]   API для UI`
 
 func fatal(err error) {
 	fmt.Fprintln(os.Stderr, "ошибка:", err)
@@ -78,7 +78,7 @@ func main() {
 	switch os.Args[1] {
 	case "server":
 		fs := flag.NewFlagSet("server", flag.ExitOnError)
-		cfgPath := fs.String("config", "/etc/nox/server.json", "server config")
+		cfgPath := fs.String("config", "/etc/way/server.json", "server config")
 		fs.Parse(args)
 		cfg, err := core.LoadServerConfig(*cfgPath)
 		if err != nil {
@@ -88,7 +88,7 @@ func main() {
 
 	case "pin":
 		fs := flag.NewFlagSet("pin", flag.ExitOnError)
-		cert := fs.String("cert", "/var/lib/nox/cert.pem", "cert path")
+		cert := fs.String("cert", "/var/lib/way/cert.pem", "cert path")
 		fs.Parse(args)
 		_, pin, err := core.LoadOrCreateCert(*cert)
 		if err != nil {
@@ -118,13 +118,12 @@ func main() {
 		fs.StringVar(&o.Host, "host", "", "VPS IP")
 		fs.IntVar(&o.Port, "port", 22, "ssh port")
 		fs.StringVar(&o.User, "user", "root", "ssh user")
-		fs.StringVar(&o.KeyFile, "key", "", "ssh private key")
 		fs.StringVar(&o.Password, "pass", "", "ssh password")
 		fs.StringVar(&o.Name, "name", "", "profile name")
 		fs.StringVar(&o.Domain, "domain", "", "domain for wss transport (optional)")
 		fs.StringVar(&o.Decoy, "decoy", "", "decoy site for wss")
-		fs.StringVar(&o.Binary, "bin", "", "linux nox binary to upload")
-		fs.StringVar(&o.Hop, "hop", "20000-30000", "UDP port-hopping range, empty to disable")
+		fs.StringVar(&o.Binary, "bin", "", "linux way binary to upload")
+		fs.StringVar(&o.Hop, "hop", "", "UDP port-hopping range, empty to disable")
 		fs.StringVar(&o.HostKeySHA256, "host-key", "", "verified SSH fingerprint")
 		fs.StringVar(&o.UpgradeFrom, "upgrade-from", "", "existing profile for an in-place server upgrade")
 		quiet := fs.Bool("desktop", false, "omit profile secrets and benchmark output")
@@ -163,6 +162,7 @@ func main() {
 			fatal(err)
 		}
 		if *quiet {
+			fmt.Println("WAY_UDP_PORT=" + p.Transports[0].Ports)
 			return
 		}
 		fmt.Println("\nссылка для приложения:\n" + p.Link())
@@ -207,7 +207,7 @@ func main() {
 
 	case "import":
 		fs := flag.NewFlagSet("import", flag.ExitOnError)
-		link := fs.String("link", "", "nox:// link")
+		link := fs.String("link", "", "way:// link")
 		name := fs.String("name", "", "override name")
 		fs.Parse(args)
 		p, err := core.ParseLink(*link)
@@ -218,13 +218,13 @@ func main() {
 			p.Name = *name
 		}
 		dir, _ := core.ProfilesDir()
-		if err := p.Save(filepath.Join(dir, p.Name+".json")); err != nil {
+		if err := p.SaveNew(filepath.Join(dir, p.Name+".json")); err != nil {
 			fatal(err)
 		}
 		fmt.Println("импортирован:", p.Name)
 
 	case "desktop-api":
-		token := os.Getenv("NOX_DESKTOP_TOKEN")
+		token := os.Getenv("WAY_DESKTOP_TOKEN")
 		if len(token) < 32 {
 			fatal(fmt.Errorf("missing desktop token"))
 		}

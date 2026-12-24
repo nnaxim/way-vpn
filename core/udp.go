@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// UDPExchange carries one UDP datagram through a NOX v2 session stream.
+// UDPExchange carries one UDP datagram through a Way v2 session stream.
 // A dedicated stream per datagram keeps the first UDP implementation simple
 // and transport-independent (QUIC and WSS share the same framing).
 func (e *Engine) UDPExchange(host string, port int, payload []byte) ([]byte, error) {
