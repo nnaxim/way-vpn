@@ -41,20 +41,14 @@ h2{font-size:18px;font-weight:400;margin:8px 0 0}
 #badge{margin:0 0 5px}
 #hint,p,small,dt,.traffic{color:var(--dim);font-size:13px}
 .controls{background:var(--tile);border-radius:23px;padding:0 18px}
-.choice,.switch{position:relative;display:flex;align-items:center;gap:14px;cursor:pointer;color:var(--paper)}
-.choice{height:74px;border-bottom:1px solid var(--line)}
+.choice{position:relative;display:flex;align-items:center;gap:14px;cursor:pointer;color:var(--paper)}
+.choice{height:74px}
 .choice select{position:absolute;inset:0;width:100%;opacity:0}
 #flag{font:30px 'Noto Color Emoji',sans-serif}
 .place{flex:1;min-width:0}
 .place>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 b{font-size:16px;font-weight:400}
-.choice svg,.switch svg{color:#babbbf}
-.switch{height:62px}
-.switch svg{margin:0 7px}
-#tun{appearance:none;cursor:pointer;margin:0 0 0 auto;padding:3px;width:42px;height:25px;border:0;border-radius:20px;background:#494a50}
-#tun:before{content:'';display:block;width:19px;height:19px;border-radius:50%;background:white;transition:transform .28s var(--ease)}
-#tun:checked{background:white}
-#tun:checked:before{background:#17181b;transform:translateX(17px)}
+.choice svg{color:#babbbf}
 nav{display:flex;align-items:center;position:relative;border-top:1px solid #28292d;background:#151618}
 .nav,.nav:hover:enabled{display:grid;place-items:center;gap:6px;width:33.333%;background:none;color:#92939a;font-size:12px;font-weight:400;padding:8px 0}
 .nav.active,.nav:hover:enabled{color:white}
@@ -68,7 +62,7 @@ input,select{width:100%;font-size:14px;color:var(--paper);border-color:#303136}
 input:focus,select:focus{background:#252629}
 .form-row{display:grid;grid-template-columns:1fr 100px;gap:10px}
 .primary,#test,.primary:enabled:hover,#test:enabled:hover{background:var(--paper);color:#16171a}
-#open-vps,#test,#setup-tun{width:100%}
+#open-vps,#test{width:100%}
 #tun-note{margin-top:12px}
 .traffic,dl{padding:18px;background:var(--tile);border-radius:20px;margin:0 0 16px}
 .traffic{display:grid;grid-template-columns:1fr 1fr;gap:14px}

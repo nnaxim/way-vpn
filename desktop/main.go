@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -135,9 +134,6 @@ type Desktop struct {
 	downLabel      *widget.Label
 	orb            *orbButton
 	connectButton  *widget.Button
-	tunToggle      *widget.Check
-	tunStatusLabel *widget.Label
-	tunAvailable   bool
 
 	hostEntry     *widget.Entry
 	portEntry     *widget.Entry
@@ -215,28 +211,6 @@ func (d *Desktop) buildConnectTab() fyne.CanvasObject {
 	d.orb = newOrbButton(d.toggleConnection)
 	d.connectButton = widget.NewButton("Подключиться", d.toggleConnection)
 	d.connectButton.Importance = widget.HighImportance
-	d.tunToggle = widget.NewCheck("Системный VPN (TUN)", nil)
-	d.tunToggle.SetChecked(false)
-	d.tunStatusLabel = widget.NewLabel("Режим прокси: приложения подключаются к 127.0.0.1:1080")
-	d.tunAvailable = runtime.GOOS == "linux" || runtime.GOOS == "windows"
-	if !d.tunAvailable {
-		d.tunToggle.Disable()
-		d.tunStatusLabel.SetText("Системный TUN пока недоступен на этой платформе.")
-	} else if runtime.GOOS == "windows" {
-		d.tunStatusLabel.SetText("Windows TUN: требуется подтверждение UAC. Wintun runtime входит в комплект NOX.")
-	}
-	d.tunToggle.OnChanged = func(enabled bool) {
-		if enabled {
-			if runtime.GOOS == "windows" {
-				d.tunStatusLabel.SetText("TUN: системный трафик Windows будет направляться через NOX. Нужны права администратора.")
-			} else {
-				d.tunStatusLabel.SetText("TUN: системный TCP/UDP трафик будет направляться через NOX. Нужны права администратора и tun2socks.")
-			}
-		} else {
-			d.tunStatusLabel.SetText("Режим прокси: приложения подключаются к 127.0.0.1:1080")
-		}
-	}
-
 	hero := container.NewVBox(
 		container.NewCenter(d.orb),
 		container.NewCenter(d.statusLabel),
@@ -251,12 +225,11 @@ func (d *Desktop) buildConnectTab() fyne.CanvasObject {
 	importArea := container.NewVBox(d.linkEntry, importButton)
 	importFold := widget.NewAccordion(widget.NewAccordionItem("Добавить сервер по ссылке", importArea))
 	importFold.MultiOpen = false
-	modeCard := widget.NewCard("Режим подключения", "Прокси или системный туннель", container.NewVBox(d.tunToggle, d.tunStatusLabel))
+
 	return container.NewVScroll(container.NewVBox(
 		container.NewPadded(hero),
 		stats,
 		widget.NewCard("Сервер", "Выберите сохранённый профиль", profileArea),
-		modeCard,
 		importFold,
 		widget.NewLabel("NOX 3.0 preview · QUIC/TLS · WebSocket/TLS · TUN"),
 	))
@@ -437,34 +410,24 @@ func (d *Desktop) connect() {
 		dialog.ShowError(err, d.win)
 		return
 	}
-	d.mu.Lock()
-	d.engine, d.profile = engine, p
-	d.mu.Unlock()
-	if d.tunToggle != nil && d.tunToggle.Checked {
-		tunManager := tunnel.New()
-		var bypass []string
-		for _, transport := range p.Transports {
-			if transport.Host != "" {
-				bypass = append(bypass, transport.Host)
-			}
-			if transport.Type == "wss" {
-				bypass = append(bypass, transport.Domain)
-			}
+	tunManager := tunnel.New()
+	var bypass []string
+	for _, transport := range p.Transports {
+		if transport.Host != "" {
+			bypass = append(bypass, transport.Host)
 		}
-		if err := tunManager.Start(p.Server, "127.0.0.1:1080", bypass...); err != nil {
-			engine.Stop()
-			d.mu.Lock()
-			d.engine = nil
-			d.mu.Unlock()
-			d.tunToggle.SetChecked(false)
-			d.tunToggle.Enable()
-			dialog.ShowError(err, d.win)
-			return
+		if transport.Type == "wss" && transport.Host == "" {
+			bypass = append(bypass, transport.Domain)
 		}
-		d.mu.Lock()
-		d.tun = tunManager
-		d.mu.Unlock()
 	}
+	if err := tunManager.Start(p.Server, "127.0.0.1:1080", bypass...); err != nil {
+		engine.Stop()
+		dialog.ShowError(err, d.win)
+		return
+	}
+	d.mu.Lock()
+	d.engine, d.profile, d.tun = engine, p, tunManager
+	d.mu.Unlock()
 	d.setStatus("Подключение к " + p.Server + "…")
 }
 
@@ -481,9 +444,7 @@ func (d *Desktop) stopEngine() {
 	if engine != nil {
 		engine.Stop()
 	}
-	if d.tunAvailable && d.tunToggle != nil {
-		d.tunToggle.Enable()
-	}
+
 	d.setStatus("Отключено")
 }
 
@@ -520,13 +481,6 @@ func (d *Desktop) statusLoop() {
 				d.connectButton.SetText("Отключиться")
 			} else {
 				d.connectButton.SetText("Подключиться")
-			}
-			if d.tunAvailable {
-				if s.State == "connected" || s.State == "connecting" {
-					d.tunToggle.Disable()
-				} else {
-					d.tunToggle.Enable()
-				}
 			}
 		})
 	}
@@ -702,16 +656,22 @@ func formatBytes(n int64) string {
 
 func routingLabel(mode string) string {
 	switch mode {
-	case "global": return "Весь трафик через VPN"
-	case "direct": return "Без VPN"
-	default: return "Умная маршрутизация"
+	case "global":
+		return "Весь трафик через VPN"
+	case "direct":
+		return "Без VPN"
+	default:
+		return "Умная маршрутизация"
 	}
 }
 
 func routingMode(label string) string {
 	switch label {
-	case "Весь трафик через VPN": return "global"
-	case "Без VPN": return "direct"
-	default: return "smart"
+	case "Весь трафик через VPN":
+		return "global"
+	case "Без VPN":
+		return "direct"
+	default:
+		return "smart"
 	}
 }

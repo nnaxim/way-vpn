@@ -1,0 +1,68 @@
+name: Build Way
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: Windows
+            runner: windows-latest
+            file: Way-Windows-x64.exe
+          - target: Ubuntu
+            runner: ubuntu-24.04
+            file: Way-Ubuntu-amd64.deb
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: electron/package-lock.json
+      - name: Test Go and Electron
+        shell: bash
+        run: |
+          set -eu
+          go test ./cmd/nox ./core ./daemon ./protocol/... ./provision ./tunnel
+          for file in electron/*.cjs electron/renderer.js; do node --check "$file"; done
+          node --test electron/test/*.test.cjs
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./scripts/windows/build.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node scripts/windows/smoke.cjs
+      - name: Package Ubuntu
+        if: runner.os == 'Linux'
+        run: |
+          python3 scripts/linux/build-deb.py
+          dpkg-deb --info dist/Way-Ubuntu-amd64.deb
+          dpkg-deb --extract dist/Way-Ubuntu-amd64.deb "$RUNNER_TEMP/way-package"
+          cd "$RUNNER_TEMP/way-package/opt/Way"
+          test -x way-vpn
+          test -x resources/bin/nox-linux
+          test -f resources/app/main.cjs
+          resources/bin/runtime/tun2socks --version
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/${{ matrix.file }}
+          archive: false
+          if-no-files-found: error

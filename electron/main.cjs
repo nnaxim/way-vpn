@@ -9,14 +9,20 @@ const {mkdtempSync, rmSync} = require('node:fs');
 const {tmpdir} = require('node:os');
 const exec = promisify(execFile);
 const {serverError} = require('./server-error.cjs');
-const binary = path.resolve(__dirname, '../bin/nox-linux');
-const helper = '/usr/local/libexec/nox-linux';
+const windows = process.platform === 'win32';
+const bin = app.isPackaged ? path.join(process.resourcesPath, 'bin') : path.resolve(__dirname, '../bin');
+const linuxBinary = path.join(bin, 'nox-linux');
+const binary = windows ? path.join(bin, 'nox.exe') : linuxBinary;
+const helper = app.isPackaged || windows ? binary : '/usr/local/libexec/nox-linux';
 app.setName('Way');
 const smoke = process.argv.includes('--smoke');
 if (smoke) {
   const tempProfile = mkdtempSync(path.join(tmpdir(), 'way-smoke-'));
   app.setPath('userData', tempProfile);
-  process.once('exit', () => rmSync(tempProfile, {recursive: true, force: true}));
+  // Chromium can still hold its profile files open during Windows shutdown.
+  process.once('exit', () => {
+    try { rmSync(tempProfile, {recursive: true, force: true}); } catch {}
+  });
 }
 const token = randomBytes(32).toString('hex');
 let daemon, api, tun, busy = false, quitting = false;
@@ -43,10 +49,15 @@ function waitForLine(child, accept, timeout = 10000) {
 async function startBackend() {
   daemon = spawn(binary, ['desktop-api'], {
     env: {...process.env, NOX_DESKTOP_TOKEN: token},
-    stdio: ['ignore', 'pipe', 'inherit']
+    windowsHide: true, stdio: ['pipe', 'pipe', 'inherit']
   });
   const address = await waitForLine(daemon, line => /^127\.0\.0\.1:\d+$/.test(line));
   api = `http://${address}`;
+  daemon.once('exit', () => {
+    if (quitting || smoke) return;
+    dialog.showErrorBox('Way', 'Локальная служба Way остановилась. Запусти приложение заново.');
+    app.quit();
+  });
 }
 
 async function request(method, route, payload, timeout = 15000) {
@@ -61,35 +72,48 @@ async function request(method, route, payload, timeout = 15000) {
   return body;
 }
 
+let tunnelError = '';
 async function stopTunnel() {
   const current = tun;
   if (!current) return;
+  current.stopping = true;
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('TUN не подтвердил отключение.')), 8000);
-    current.once('close', () => { clearTimeout(timer); resolve(); });
+    const timer = setTimeout(() => reject(new Error('TUN не подтвердил отключение.')), 20000);
+    current.once('close', code => {
+      clearTimeout(timer);
+      if (code && current.ready) reject(new Error('Ошибка при отключении TUN. Проверь сетевые маршруты.'));
+      else resolve();
+    });
     current.stdin.end();
   });
 }
 
 async function startTunnel(profile) {
-  try { await access(helper); } catch {
-    throw new Error('Помощник TUN не установлен. Запусти ./setup-linux-tun.sh из папки NOX.');
-  }
+  const ready = await tunPrerequisites();
+  if (!ready.helper || !ready.policy || !ready.driver) throw new Error(ready.message);
+  if (quitting) throw new Error('Way закрывается.');
   const endpoints = [...new Set([profile.server, ...(profile.endpoints || [])])];
-  const child = spawn('pkexec', [helper, 'tun-helper', ...endpoints],
-    {stdio: ['pipe', 'pipe', 'pipe']});
+  const args = ['tun-helper', ...endpoints];
+  const child = spawn(windows ? helper : '/usr/bin/pkexec', windows ? args : [helper, ...args],
+    {windowsHide: true, stdio: ['pipe', 'pipe', 'pipe']});
   tun = child;
   child.stdin.on('error', () => {});
   let stderr = '';
   child.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-2000); });
-  child.once('close', () => { if (tun === child) tun = undefined; });
-  try {
-    await waitForLine(child, line => line === 'READY', 90000);
-  } catch (error) {
-    child.stdin.end();
-    if (stderr.includes('must be setuid root')) {
-      throw new Error('Polkit не может повысить права в этом сеансе. Запусти NOX через ./start-electron.sh в обычном терминале Linux.');
+  child.once('close', () => {
+    if (tun !== child) return;
+    tun = undefined;
+    if (!child.stopping && child.ready && !quitting) {
+      tunnelError = 'Системный туннель остановился. Подключись заново.';
+      request('POST', '/v1/disconnect').catch(() => {});
     }
+  });
+  try {
+    await waitForLine(child, line => line === 'READY', 120000);
+    if (tun !== child || child.stopping) throw new Error('TUN остановлен.');
+    child.ready = true;
+  } catch (error) {
+    await stopTunnel().catch(() => {});
     throw new Error(stderr.trim() || error.message);
   }
 }
@@ -101,11 +125,19 @@ async function exclusive(operation) {
 }
 
 async function tunPrerequisites() {
-  const has = async file => access(file, 1).then(() => true, () => false);
+  const has = file => access(file, windows ? 0 : 1).then(() => true, () => false);
+  const runtime = path.join(bin, 'runtime');
+  const driver = windows
+    ? await has(path.join(runtime, 'tun2socks.exe')) && await has(path.join(runtime, 'wintun.dll'))
+    : app.isPackaged ? await has(path.join(runtime, 'tun2socks'))
+      : await has('/usr/local/bin/tun2socks') || await has('/usr/bin/tun2socks');
+  const installed = await has(helper);
+  const policy = windows || await has('/usr/bin/pkexec');
   return {
-    helper: await has(helper),
-    policy: await has('/usr/bin/pkexec'),
-    driver: await has('/usr/local/bin/tun2socks') || await has('/usr/bin/tun2socks')
+    helper: installed, policy, driver,
+    message: installed && policy && driver ? '' : windows ? 'Переустанови Way. Для подключения нужны Wintun и tun2socks.'
+      : app.isPackaged ? 'Проверь установку Way и пакета pkexec.'
+        : 'Установи pkexec и tun2socks, затем запусти ./setup-linux-tun.sh.'
   };
 }
 
@@ -113,47 +145,39 @@ function register() {
   ipcMain.on('minimize', event => BrowserWindow.fromWebContents(event.sender)?.minimize());
   ipcMain.on('close', event => BrowserWindow.fromWebContents(event.sender)?.close());
   ipcMain.handle('tun-readiness', () => tunPrerequisites());
-  ipcMain.handle('tun-setup', () => exclusive(async () => {
-    const ready = await tunPrerequisites();
-    if (!ready.policy || !ready.driver) throw new Error('Для TUN нужны pkexec и tun2socks.');
-    await exec('/usr/bin/pkexec', ['/usr/bin/install', '-D', '-o', 'root', '-g', 'root',
-      '-m', '0755', binary, helper], {timeout: 90000});
-    return tunPrerequisites();
-  }));
   ipcMain.handle('profiles', () => request('GET', '/v1/profiles'));
-  ipcMain.handle('status', async () => ({...await request('GET', '/v1/status'), tunnel: Boolean(tun)}));
+  ipcMain.handle('status', async () => {
+    const status = await request('GET', '/v1/status');
+    const tunnel = Boolean(tun?.ready && !tun.stopping);
+    if (tunnelError) return {...status, state: 'error', error: tunnelError, tunnel};
+    if (status.state === 'connected' && !tunnel) status.state = 'connecting';
+    return {...status, tunnel};
+  });
   ipcMain.handle('remove-profile', (_, name) => exclusive(async () => {
     if (typeof name !== 'string' || !/^[a-zA-Z0-9._-]{1,64}$/.test(name) || ['.', '..'].includes(name))
       throw new Error('Недопустимое имя профиля.');
     return request('DELETE', '/v1/profiles/' + encodeURIComponent(name));
   }));
   ipcMain.handle('test', (_, name) => request('POST', '/v1/test', {name}, 95000));
-  ipcMain.handle('connect', (_, name, useTunnel) => exclusive(async () => {
+  ipcMain.handle('connect', (_, name) => exclusive(async () => {
     await stopTunnel();
+    tunnelError = '';
     const profiles = await request('GET', '/v1/profiles');
     const profile = profiles.find(item => item.name === name);
     if (!profile) throw new Error('Профиль не найден.');
-    await request('POST', '/v1/connect', {name});
     try {
-      if (useTunnel) {
-        const deadline = Date.now() + 12000;
-        let status;
-        do {
-          status = await request('GET', '/v1/status');
-          if (status.state === 'connected') break;
-          await new Promise(resolve => setTimeout(resolve, 300));
-        } while (Date.now() < deadline);
-        if (status.state !== 'connected') throw new Error(status.error || 'Сервер не ответил.');
-        await startTunnel(profile);
-      }
+      // Engine.Start completes the remote handshake before returning.
+      const status = await request('POST', '/v1/connect', {name}, 95000);
+      if (status.state !== 'connected') throw new Error(status.error || 'Сервер не ответил.');
+      await startTunnel(profile);
     } catch (error) {
       await request('POST', '/v1/disconnect').catch(() => {});
       throw error;
     }
   }));
   ipcMain.handle('disconnect', () => exclusive(async () => {
-    await stopTunnel();
-    await request('POST', '/v1/disconnect');
+    tunnelError = '';
+    try { await stopTunnel(); } finally { await request('POST', '/v1/disconnect'); }
   }));
   ipcMain.handle('pick-key', async () => {
     const result = await dialog.showOpenDialog({title: 'Закрытый SSH-ключ', properties: ['openFile']});
@@ -170,7 +194,7 @@ function register() {
         !/^[\w.-]{1,48}$/.test(name) || credentialMissing || !Number.isInteger(port) || port < 1 || port > 65535)
       throw new Error('Проверь адрес, порт, имя профиля и данные входа SSH.');
     const {stdout} = await exec(binary, ['ssh-fingerprint', '-host', host, '-port', String(port)],
-      {timeout: 20000}).catch(serverError);
+      {windowsHide: true, timeout: 20000}).catch(serverError);
     const fingerprint = stdout.trim();
     const confirmed = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender), {
       type: 'warning', title: 'Проверка SSH-ключа',
@@ -182,11 +206,11 @@ function register() {
     });
     if (confirmed.response !== 1) return false;
     const args = ['provision', '-host', host, '-port', String(port), '-user', 'root',
-      '-name', name, '-host-key', fingerprint, '-hop=', '-desktop'];
+      '-name', name, '-host-key', fingerprint, '-hop=', '-desktop', '-bin', linuxBinary];
     if (upgradeFrom) args.push('-upgrade-from', upgradeFrom);
     if (usePassword) args.push('-password-stdin');
     else args.push('-key', key);
-    const install = exec(binary, args, {timeout: 150000});
+    const install = exec(binary, args, {windowsHide: true, timeout: 150000});
     install.child.stdin.on('error', () => {});
     install.child.stdin.end(usePassword ? password : undefined);
     await install.catch(serverError);
@@ -231,12 +255,17 @@ else {
           require('node:fs').writeFileSync(path.join(__dirname,'../../way-'+id+'.png'),image.toPNG(),{mode:0o600});
         }
       }
+      if (['connection', 'servers', 'stats'].some(id => !result[id].visible || result[id].overflow) ||
+          !result.tun.helper || !result.tun.policy || !result.tun.driver || !result.hasUpgrade || !result.hasProtocol ||
+          await window.webContents.executeJavaScript("!!document.querySelector('#tun, #setup-tun')"))
+        throw new Error(JSON.stringify(result));
       console.log(JSON.stringify(result));
+      quitting = true;
       daemon.kill();
       app.exit(0);
     }
   }).catch(error => {
-    if (smoke) { console.error(error); process.exitCode = 1; }
+    if (smoke) { console.error(error); daemon?.kill(); app.exit(1); return; }
     else dialog.showErrorBox('Way', error.message);
     app.quit();
   });

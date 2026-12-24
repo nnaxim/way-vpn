@@ -3,6 +3,59 @@
   "version": "0.3.0",
   "private": true,
   "main": "main.cjs",
-  "scripts": { "start": "electron ." },
-  "devDependencies": { "electron": "41.0.2" }
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "41.0.2",
+    "electron-builder": "26.18.0"
+  },
+  "description": "Way VPN",
+  "author": "Way",
+  "build": {
+    "appId": "io.github.nnaxim.way",
+    "productName": "Way",
+    "directories": {
+      "output": "../dist"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "renderer.js",
+      "server-error.cjs",
+      "style.css",
+      "index.html",
+      "way.png"
+    ],
+    "extraResources": [
+      {
+        "from": "../bin",
+        "to": "bin",
+        "filter": [
+          "nox.exe",
+          "nox-linux",
+          "runtime/tun2socks.exe",
+          "runtime/wintun.dll",
+          "runtime/WINTUN-LICENSE.txt"
+        ]
+      },
+      {
+        "from": "../licenses",
+        "to": "licenses"
+      }
+    ],
+    "electronDist": "node_modules/electron/dist",
+    "win": {
+      "icon": "../bin/way.png",
+      "artifactName": "Way-Windows-x64.exe"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": true,
+      "runAfterFinish": false,
+      "createDesktopShortcut": true
+    },
+    "afterPack": "./after-pack.cjs"
+  }
 }

@@ -8,8 +8,10 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -42,7 +44,14 @@ func (m *Manager) Start(server, proxyAddr string, extraBypass ...string) error {
 	if os.Geteuid() != 0 {
 		return errors.New("TUN requires root privileges; run NOX with sudo or configure CAP_NET_ADMIN")
 	}
-	helper, err := exec.LookPath("tun2socks")
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	helper := filepath.Join(filepath.Dir(exe), "runtime", "tun2socks")
+	if _, err = os.Stat(helper); os.IsNotExist(err) {
+		helper, err = exec.LookPath("tun2socks")
+	}
 	if err != nil {
 		return errors.New("tun2socks helper not found; install NOX TUN helper (see scripts/install-tun2socks-linux.sh)")
 	}
@@ -72,8 +81,7 @@ func (m *Manager) Start(server, proxyAddr string, extraBypass ...string) error {
 		return errors.New("cannot determine IPv4 default route")
 	}
 	m.old6, _ = routeDefaults("-6")
-	physical := routeInterface(m.old4[0])
-	if physical == "" {
+	if routeInterface(m.old4[0]) == "" {
 		return errors.New("cannot determine physical network interface")
 	}
 
@@ -122,17 +130,17 @@ func (m *Manager) Start(server, proxyAddr string, extraBypass ...string) error {
 	m.cmd = exec.Command(helper,
 		"--device", "tun://"+deviceName,
 		"--proxy", "socks5://"+proxyAddr,
-		"--interface", physical,
 		"--mtu", "1400",
-		"--loglevel", "warning",
+		"--loglevel", "warn",
 	)
+	m.cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
 	if err = m.cmd.Start(); err != nil {
 		cleanup()
 		m.restoreRoutesLocked()
 		return fmt.Errorf("start tun2socks: %w", err)
 	}
 	m.helperDone = make(chan error, 1)
-	go func(cmd *exec.Cmd, done chan error) { done <- cmd.Wait() }(m.cmd, m.helperDone)
+	go func(cmd *exec.Cmd, done chan error) { defer close(done); done <- cmd.Wait() }(m.cmd, m.helperDone)
 	select {
 	case helperErr := <-m.helperDone:
 		cleanup()
@@ -244,3 +252,5 @@ func runIP(args ...string) error {
 	}
 	return nil
 }
+
+func (m *Manager) Done() <-chan error { return m.helperDone }

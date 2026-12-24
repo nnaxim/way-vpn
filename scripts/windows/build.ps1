@@ -1,27 +1,34 @@
+param([switch]$SkipRestore)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-Set-Location $root
-
-# Build on Windows with Go 1.26+ and the Fyne Windows prerequisites installed.
-go install github.com/akavel/rsrc@latest
-$rsrc = Join-Path (go env GOPATH) 'bin\rsrc.exe'
-& $rsrc -manifest desktop\windows\manifest.xml -ico desktop\assets\nox-icon.ico -o desktop\rsrc_windows_amd64.syso
-if ($LASTEXITCODE -ne 0) { throw 'Failed to compile the Windows UAC manifest resource' }
-
-New-Item -ItemType Directory -Force -Path bin | Out-Null
-$env:CGO_ENABLED = '1'
-go build -trimpath -ldflags='-H windowsgui' -o bin\NOX.exe .\desktop
-if ($LASTEXITCODE -ne 0) { throw 'NOX Windows build failed' }
-
-& (Join-Path $PSScriptRoot 'install-runtime.ps1') -Destination (Join-Path $root 'bin\runtime')
-if ($LASTEXITCODE -ne 0) { throw 'Failed to install the verified Windows TUN runtime' }
-$dist = Join-Path $root 'dist\NOX-Windows-x64'
-New-Item -ItemType Directory -Force -Path $dist | Out-Null
-Copy-Item bin\NOX.exe $dist\NOX.exe -Force
-Copy-Item bin\runtime $dist\runtime -Recurse -Force
-Copy-Item README-WINDOWS.txt $dist\README.txt -Force
-if (Test-Path bin\nox-linux) { Copy-Item bin\nox-linux $dist\nox-linux -Force }
-$archive = Join-Path $root 'dist\NOX-Windows-x64.zip'
-if (Test-Path $archive) { Remove-Item $archive -Force }
-Compress-Archive -Path (Join-Path $dist '*') -DestinationPath $archive -CompressionLevel Optimal
-Write-Host "Build complete: $archive" -ForegroundColor Green
+Push-Location $root
+try {
+  New-Item -ItemType Directory -Force -Path bin | Out-Null
+  $env:CGO_ENABLED = '0'
+  $env:GOARCH = 'amd64'
+  $env:GOOS = 'linux'
+  go build -trimpath -ldflags="-s -w" -o bin/nox-linux ./cmd/nox
+  if ($LASTEXITCODE) { throw 'Linux server build failed' }
+  $env:GOOS = 'windows'
+  go build -trimpath -ldflags="-s -w" -o bin/nox.exe ./cmd/nox
+  if ($LASTEXITCODE) { throw 'Windows client build failed' }
+  if (!$SkipRestore) {
+    & "$PSScriptRoot\install-runtime.ps1"
+    npm.cmd --prefix electron ci --no-fund --no-audit
+    if ($LASTEXITCODE) { throw 'npm ci failed' }
+  }
+  foreach ($file in 'tun2socks.exe','wintun.dll','WINTUN-LICENSE.txt') {
+    if (!(Test-Path "bin/runtime/$file")) { throw "Missing runtime file: $file" }
+  }
+  # electron-builder requires a 256px source for the Windows icon.
+  Add-Type -AssemblyName System.Drawing
+  $source = [Drawing.Image]::FromFile("$root\electron\way.png")
+  $icon = [Drawing.Bitmap]::new($source, 256, 256)
+  try { $icon.Save("$root\bin\way.png", [Drawing.Imaging.ImageFormat]::Png) }
+  finally { $icon.Dispose(); $source.Dispose() }
+  npm.cmd --prefix electron run dist
+  if ($LASTEXITCODE) { throw 'NSIS packaging failed' }
+  Write-Host "Built $root\dist\Way-Windows-x64.exe"
+} finally {
+  Pop-Location
+}

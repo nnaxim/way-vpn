@@ -124,7 +124,7 @@ func (d *Daemon) list(w http.ResponseWriter, r *http.Request) {
 			if t.Host != "" {
 				it.Endpoints = append(it.Endpoints, t.Host)
 			}
-			if t.Domain != "" {
+			if t.Type == "wss" && t.Host == "" && t.Domain != "" {
 				it.Endpoints = append(it.Endpoints, t.Domain)
 			}
 		}

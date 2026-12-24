@@ -14,7 +14,6 @@ let connecting = false, timer;
 let profiles = [], state = 'stopped', sshKey = '', locked = false;
 let operation = 0, prerequisites;
 const versionLabel = version => ({1:'1', 2:'2', 3:'3.0', 31:'3.1',32:'3.2'})[version] || 'Нет данных';
-$('tun').checked = localStorage.getItem('way-tun') !== 'proxy';
 const labels = {stopped:'Отключено', connecting:'Подключение', connected:'Подключено', error:'Ошибка'};
 function message(text, error = false) {
   clearTimeout(timer);
@@ -42,22 +41,17 @@ function refreshSelection() {
   $('connection').dataset.state = phase;
   $('badge').textContent = labels[phase] || phase;
   $('hint').textContent = connecting ? (connected ? 'Отключение…' : 'Устанавливаем соединение…') :
-    state === 'connected' ? ($('tun').checked ? '' : 'Локальный прокси активен') :
+    state === 'connected' ? 'Системный туннель активен' :
     profile ? 'Нажми для подключения' : 'Сначала добавь сервер';
   $('connect').setAttribute('aria-label', connected ? 'Отключить' : 'Подключить');
   $('connect').setAttribute('aria-pressed', String(connected));
-  const needsTun = prerequisites && $('tun').checked &&
+  const needsTun = !prerequisites ||
     (!prerequisites.helper || !prerequisites.driver || !prerequisites.policy);
   $('connect').disabled = locked || (!connected && (!profile || needsTun));
-  $('tun-note').hidden = !needsTun;
-  $('setup-tun').hidden = !prerequisites?.policy || !prerequisites?.driver;
-  $('setup-tun').disabled = locked || connected;
-  $('tun-detail').textContent = prerequisites?.policy && prerequisites?.driver
-    ? 'Для системного туннеля нужно установить помощник.'
-    : 'В системе нужны pkexec и tun2socks. Пока доступен прокси.';
+  $('tun-note').hidden = !prerequisites || !needsTun;
+  $('tun-note').textContent = prerequisites?.message || '';
   $('test').disabled = locked || !profile;
   $('profiles').disabled = locked || connected;
-  $('tun').disabled = locked || connected;
   for (const button of $('saved').querySelectorAll('button')) {
     const active = connected && button.value === profile?.name;
     button.disabled = locked || active;
@@ -94,13 +88,7 @@ async function refreshStatus() {
   state = status.state;
   if (['connected','connecting'].includes(state) && status.profile && profiles.some(profile => profile.name === status.profile))
     $('profiles').value = status.profile;
-  if (state === 'connected' && $('tun').checked && !status.tunnel) {
-    state = 'error';
-    if (!locked) {
-      message('Системный туннель остановился. Проверь подключение.', true);
-      await window.nox.disconnect().catch(() => {});
-    }
-  }
+  if (state === 'error' && status.error) message(status.error, true);
   $('badge').dataset.state = state;
   $('badge').title = status.error || '';
   $('down').textContent = bytes(status.down_bytes);
@@ -145,10 +133,6 @@ $('profiles').onchange = () => {
   localStorage.setItem('way-profile', $('profiles').value);
   refreshSelection();
 };
-$('tun').onchange = () => {
-  localStorage.setItem('way-tun', $('tun').checked ? 'tun' : 'proxy');
-  refreshSelection();
-};
 $('open-vps').onclick = () => {
   if (selected()) {
     $('server-action').value = 'upgrade';
@@ -160,15 +144,11 @@ $('open-vps').onclick = () => {
   showPanel('servers');
   $('servers').scrollTop = 0;
 };
-$('setup-tun').onclick = () => perform(async () => {
-  prerequisites = await window.nox.setupTun();
-  message('Системный туннель готов к подключению.');
-}, 'Запрашиваю разрешение системы…');
 $('connect').onclick = () => {
   const active = ['connected','connecting'].includes(state);
   connecting = true;
   return perform(() => active ? window.nox.disconnect() :
-    window.nox.connect(selected().name, $('tun').checked), '')
+    window.nox.connect(selected().name), '')
     .finally(() => { connecting = false; refreshSelection(); });
 };
 $('test').onclick = () => perform(async () => {

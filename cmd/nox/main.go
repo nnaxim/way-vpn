@@ -16,13 +16,11 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
 	"nox/core"
 	"nox/daemon"
 	"nox/provision"
-	"nox/tunnel"
 )
 
 const usage = `nox — протокол для обхода блокировок
@@ -110,23 +108,8 @@ func main() {
 		fmt.Println(fingerprint)
 
 	case "tun-helper":
-		if len(args) == 0 {
-			fatal(fmt.Errorf("missing tunnel endpoint"))
-		}
-		os.Setenv("PATH", "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin")
-		manager := tunnel.New()
-		sig, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		defer stop()
-		if err := manager.Start(args[0], "127.0.0.1:1080", args[1:]...); err != nil {
+		if err := runDesktopTun(args); err != nil {
 			fatal(err)
-		}
-		defer manager.Stop()
-		fmt.Println("READY")
-		closed := make(chan struct{})
-		go func() { _, _ = io.Copy(io.Discard, os.Stdin); close(closed) }()
-		select {
-		case <-closed:
-		case <-sig.Done():
 		}
 
 	case "provision":
@@ -253,6 +236,8 @@ func main() {
 		if err != nil {
 			fatal(err)
 		}
+		// Close the local API if the desktop process crashes.
+		go func() { io.Copy(io.Discard, os.Stdin); listener.Close() }()
 		fmt.Println(listener.Addr())
 		fatal((&http.Server{Handler: daemon.New(dir, token, "127.0.0.1:1080").Handler(),
 			ReadHeaderTimeout: 5 * time.Second}).Serve(listener))
