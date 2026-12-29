@@ -40,6 +40,28 @@ func TestWay32LocalQUIC(t *testing.T) {
 	}()
 	port := strconv.Itoa(pc.LocalAddr().(*net.UDPAddr).Port)
 	e := NewEngine(&Profile{Version: v3.Profile32, Server: "127.0.0.1", PSK: key, Transports: []Transport{{Type: "quic", Ports: port, Pin: pin}}})
+	if err := e.Start(DesktopProxyAddr); err != nil {
+		t.Fatal(err)
+	}
+	defer e.Stop()
+	listen := e.Status().Listen
+	host, portText, err := net.SplitHostPort(listen)
+	if err != nil || host != "127.0.0.1" || portText == "0" {
+		t.Fatalf("expected a dynamically bound loopback proxy, got %q", listen)
+	}
+	t.Logf("Way proxy bound to %s", listen)
+	conn, err := net.DialTimeout("tcp4", listen, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(2 * time.Second))
+	if _, err := conn.Write([]byte{5, 1, 0}); err != nil {
+		t.Fatal(err)
+	}
+	if reply, err := readN(conn, 2); err != nil || reply[0] != 5 || reply[1] != 0 {
+		t.Fatalf("SOCKS5 handshake: %v, %v", reply, err)
+	}
 	if err := e.VerifyV3(); err != nil {
 		t.Fatal(err)
 	}

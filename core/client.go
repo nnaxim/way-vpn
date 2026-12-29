@@ -26,6 +26,10 @@ import (
 	"github.com/quic-go/quic-go"
 )
 
+// DesktopProxyAddr lets the OS allocate a private loopback port per connection.
+// The TUN helper must use the bound address returned in Status.Listen.
+const DesktopProxyAddr = "127.0.0.1:0"
+
 type Status struct {
 	State     string `json:"state"` // stopped | connecting | connected | error
 	Profile   string `json:"profile"`

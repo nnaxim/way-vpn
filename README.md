@@ -13,15 +13,15 @@
 ```powershell
 git add -A
 git diff --cached --stat
-git commit -m "Release Way 0.4.0"
-git push origin main
-git tag v0.4.0
-git push origin v0.4.0
+git commit -m "Release Way 0.4.1"
+git push -u origin HEAD
+git tag v0.4.1
+git push origin v0.4.1
 ```
 
 Пуш ветки проверяет код и сохраняет два файла в **Actions → Build Way → Artifacts**. Пуш тега вида `vX.Y.Z` запускает отдельную сборку с указанной версией. После успешной сборки обоих пакетов задание **Publish Way release** создаёт [GitHub Release](https://github.com/nnaxim/way-vpn/releases) с EXE и DEB.
 
-Вместо отправки тега можно после пуша main открыть [Build Way](https://github.com/nnaxim/way-vpn/actions/workflows/desktop.yml), выбрать **Run workflow**, указать в поле **Release tag** новую версию, например `v0.4.0`, и запустить. Пустое поле оставляет сборку проверочной. На каждый выпуск выбирай новый тег, например `v0.4.1`. Секреты VPS для сборки не нужны.
+Если коммит уже создан, начни с `git push -u origin HEAD`. На каждый выпуск выбирай новый тег. Для ручной публикации без отправки тега открой [Build Way](https://github.com/nnaxim/way-vpn/actions/workflows/desktop.yml), выбери **Run workflow**, нужную ветку и укажи новую версию в поле **Release tag**. Пустое поле оставляет сборку проверочной. Секреты VPS для сборки не нужны.
 
 ## Установка
 
@@ -52,7 +52,7 @@ python3 scripts/linux/build-deb.py
 
 ## Проверка подключения
 
-1. Убедись, что на компьютере свободен 127.0.0.1:1080. Отключи другой VPN при конфликте маршрутов.
+1. Приложение автоматически выбирает свободный локальный порт при каждом подключении. Освобождать порт 1080 не нужно. Если другой VPN меняет системные маршруты, отключи его на время проверки.
 2. Выбери сервер и нажми кнопку питания. Дождись подтверждения системы и статуса «Подключено».
 3. В Windows проверь `Get-NetRoute -InterfaceAlias Way`. На Ubuntu выполни `ip route show dev way0`. Проверь доступ к сайтам, внешний IP, DNS и IPv6 в своей сети.
 4. Отключись. Убедись, что маршруты Way исчезли и обычный доступ в сеть восстановился.

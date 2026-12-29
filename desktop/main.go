@@ -197,7 +197,7 @@ func (d *Desktop) buildConnectTab() fyne.CanvasObject {
 	d.detailLabel = widget.NewLabel("Выберите сервер и нажмите подключение")
 	d.detailLabel.Alignment = fyne.TextAlignCenter
 	d.transportLabel = widget.NewLabel("Транспорт  —")
-	d.proxyLabel = widget.NewLabel("Прокси      127.0.0.1:1080")
+	d.proxyLabel = widget.NewLabel("SOCKS5     —")
 	d.upLabel = widget.NewLabel("↑ 0 B")
 	d.downLabel = widget.NewLabel("↓ 0 B")
 	d.orb = newOrbButton(d.toggleConnection)
@@ -375,7 +375,7 @@ func (d *Desktop) connect() {
 	}
 	d.stopEngine()
 	engine := core.NewEngine(p)
-	if err := engine.Start("127.0.0.1:1080"); err != nil {
+	if err := engine.Start(core.DesktopProxyAddr); err != nil {
 		dialog.ShowError(err, d.win)
 		return
 	}
@@ -389,7 +389,7 @@ func (d *Desktop) connect() {
 			bypass = append(bypass, transport.Domain)
 		}
 	}
-	if err := tunManager.Start(p.Server, "127.0.0.1:1080", bypass...); err != nil {
+	if err := tunManager.Start(p.Server, engine.Status().Listen, bypass...); err != nil {
 		engine.Stop()
 		dialog.ShowError(err, d.win)
 		return
@@ -462,6 +462,7 @@ func (d *Desktop) setStatus(s string) {
 	fyne.Do(func() {
 		d.statusLabel.SetText(s)
 		d.detailLabel.SetText("")
+		d.proxyLabel.SetText("SOCKS5     —")
 		if d.orb != nil {
 			d.orb.SetState("stopped")
 		}

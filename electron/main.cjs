@@ -88,12 +88,14 @@ async function stopTunnel() {
   });
 }
 
-async function startTunnel(profile) {
+async function startTunnel(profile, listen) {
+  const local = typeof listen === 'string' && /^127\.0\.0\.1:([1-9]\d{0,4})$/.exec(listen);
+  if (!local || Number(local[1]) > 65535) throw new Error('Way не получил адрес локального прокси. Подключись заново.');
   const ready = await tunPrerequisites();
   if (!ready.helper || !ready.policy || !ready.driver) throw new Error(ready.message);
   if (quitting) throw new Error('Way закрывается.');
   const endpoints = [...new Set([profile.server, ...(profile.endpoints || [])])];
-  const args = ['tun-helper', ...endpoints];
+  const args = ['tun-helper', '--proxy', listen, ...endpoints];
   const child = spawn(windows ? helper : '/usr/bin/pkexec', windows ? args : [helper, ...args],
     {windowsHide: true, stdio: ['pipe', 'pipe', 'pipe']});
   tun = child;
@@ -169,7 +171,7 @@ function register() {
       // Engine.Start completes the remote handshake before returning.
       const status = await request('POST', '/v1/connect', {name}, 95000);
       if (status.state !== 'connected') throw new Error(status.error || 'Сервер не ответил.');
-      await startTunnel(profile);
+      await startTunnel(profile, status.listen);
     } catch (error) {
       await request('POST', '/v1/disconnect').catch(() => {});
       throw error;

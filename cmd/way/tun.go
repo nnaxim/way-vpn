@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/netip"
 	"os"
 	"os/signal"
 	"syscall"
@@ -12,16 +13,28 @@ import (
 	"way/tunnel"
 )
 
+func parseTunArgs(args []string) (proxy string, endpoints []string, err error) {
+	if len(args) < 3 || args[0] != "--proxy" || args[2] == "" {
+		return "", nil, errors.New("missing tunnel proxy or server endpoint")
+	}
+	addr, err := netip.ParseAddrPort(args[1])
+	if err != nil || addr.Addr().String() != "127.0.0.1" || addr.Port() == 0 {
+		return "", nil, errors.New("invalid local Way proxy address")
+	}
+	return addr.String(), args[2:], nil
+}
+
 func serveTun(args []string, input io.Reader, output io.Writer) (err error) {
-	if len(args) == 0 {
-		return errors.New("missing tunnel endpoint")
+	proxy, endpoints, err := parseTunArgs(args)
+	if err != nil {
+		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	closed := make(chan struct{})
 	go func() { io.Copy(io.Discard, input); close(closed) }()
 	manager := tunnel.New()
-	if err := manager.Start(args[0], "127.0.0.1:1080", args[1:]...); err != nil {
+	if err := manager.Start(endpoints[0], proxy, endpoints[1:]...); err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, manager.Stop()) }()

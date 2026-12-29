@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 // Exercise the real IPC handlers without elevating or modifying the host network.
-function fixture(platform) {
+function fixture(platform, listen = '127.0.0.1:51807') {
   const handlers = {};
   const calls = [];
   const child = new EventEmitter();
@@ -49,7 +49,7 @@ function fixture(platform) {
       calls.push(route);
       const body = route === '/v1/profiles'
         ? [{name: 'test', server: '192.0.2.1', endpoints: ['192.0.2.1', '192.0.2.2']}]
-        : {state: 'connected'};
+        : {state: 'connected', listen};
       return {ok: true, json: async () => body};
     }
   };
@@ -59,13 +59,14 @@ function fixture(platform) {
 
 for (const platform of ['win32', 'linux']) {
   test(platform + ' always waits for TUN even with the legacy proxy argument', async () => {
-    const {handlers, child, calls} = fixture(platform);
+    const listen = platform === 'win32' ? '127.0.0.1:51807' : '127.0.0.1:43016';
+    const {handlers, child, calls} = fixture(platform, listen);
     const launched = once(child, 'spawn');
     const connecting = handlers.connect(null, 'test', false);
     await launched;
     assert.deepEqual(calls.at(-1), platform === 'win32'
-      ? ['/app/resources/bin/way.exe', 'tun-helper', '192.0.2.1', '192.0.2.2']
-      : ['/usr/bin/pkexec', '/app/resources/bin/way-linux', 'tun-helper', '192.0.2.1', '192.0.2.2']);
+      ? ['/app/resources/bin/way.exe', 'tun-helper', '--proxy', listen, '192.0.2.1', '192.0.2.2']
+      : ['/usr/bin/pkexec', '/app/resources/bin/way-linux', 'tun-helper', '--proxy', listen, '192.0.2.1', '192.0.2.2']);
     assert.equal((await handlers.status()).state, 'connecting');
     child.stdout.write('READY\n');
     await connecting;
@@ -75,6 +76,14 @@ for (const platform of ['win32', 'linux']) {
     assert.ok(child.stdin.writableEnded);
   });
 }
+
+test('invalid proxy addresses disconnect before starting the privileged helper', async () => {
+  for (const listen of [null, '', '127.0.0.1:0', '127.0.0.1:65536', '192.0.2.1:8080']) {
+    const {handlers, calls} = fixture('win32', listen);
+    await assert.rejects(handlers.connect(null, 'test'), /локального прокси/);
+    assert.deepEqual(calls, ['/v1/profiles', '/v1/connect', '/v1/disconnect']);
+  }
+});
 
 test('permission refusal stops the proxy', async () => {
   const {handlers, child, calls} = fixture('win32');

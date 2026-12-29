@@ -239,7 +239,7 @@ func main() {
 		// Close the local API if the desktop process crashes.
 		go func() { io.Copy(io.Discard, os.Stdin); listener.Close() }()
 		fmt.Println(listener.Addr())
-		fatal((&http.Server{Handler: daemon.New(dir, token, "127.0.0.1:1080").Handler(),
+		fatal((&http.Server{Handler: daemon.New(dir, token, core.DesktopProxyAddr).Handler(),
 			ReadHeaderTimeout: 5 * time.Second}).Serve(listener))
 
 	case "daemon":

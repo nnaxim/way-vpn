@@ -96,12 +96,12 @@ func elevatedTun(port, secret string) error {
 	if _, err = io.WriteString(c, secret); err != nil {
 		return err
 	}
-	var endpoints []string
-	if err = json.NewDecoder(io.LimitReader(c, 65536)).Decode(&endpoints); err != nil {
+	var args []string
+	if err = json.NewDecoder(io.LimitReader(c, 65536)).Decode(&args); err != nil {
 		return err
 	}
 	c.SetDeadline(time.Time{})
-	if err = serveTun(endpoints, c, c); err != nil {
+	if err = serveTun(args, c, c); err != nil {
 		fmt.Fprintln(c, err)
 	}
 	return err
